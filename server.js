@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
@@ -21,6 +22,23 @@ app.get("/api/health", async (req, res) => {
     res.status(500).json({
       status: "error",
       database: "disconnected"
+    });
+  }
+});
+
+app.get("/api/db-check", async (req, res) => {
+  try {
+    const count = await prisma.ad.count();
+
+    res.json({
+      status: "ok",
+      adsTable: "available",
+      adCount: count
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      message: "Could not read ads table"
     });
   }
 });
