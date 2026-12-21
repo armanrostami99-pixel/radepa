@@ -10,6 +10,7 @@ const prisma = new PrismaClient();
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
+// صفحه اصلی سرور
 app.get("/", (req, res) => {
   res.send("Radpa server is running!");
 });
@@ -18,11 +19,14 @@ app.get("/", (req, res) => {
 app.get("/api/health", async (req, res) => {
   try {
     await prisma.$connect();
+
     res.json({
       status: "ok",
       database: "connected"
     });
   } catch (error) {
+    console.error("Health check error:", error);
+
     res.status(500).json({
       status: "error",
       database: "disconnected"
@@ -41,6 +45,8 @@ app.get("/api/db-check", async (req, res) => {
       adCount: count
     });
   } catch (error) {
+    console.error("Database check error:", error);
+
     res.status(500).json({
       status: "error",
       message: "Could not read ads table"
@@ -108,10 +114,12 @@ app.post("/api/ads", async (req, res) => {
       });
     }
 
-    if (animalType.trim().length > 100 ||
-        description.trim().length > 3000 ||
-        location.trim().length > 300 ||
-        posterName.trim().length > 100) {
+    if (
+      animalType.trim().length > 100 ||
+      description.trim().length > 3000 ||
+      location.trim().length > 300 ||
+      posterName.trim().length > 100
+    ) {
       return res.status(400).json({
         status: "error",
         message: "One or more fields are too long"
@@ -138,10 +146,14 @@ app.post("/api/ads", async (req, res) => {
     if (
       (latitude != null &&
         (typeof latitude !== "number" ||
-          latitude < -90 || latitude > 90)) ||
+          !Number.isFinite(latitude) ||
+          latitude < -90 ||
+          latitude > 90)) ||
       (longitude != null &&
         (typeof longitude !== "number" ||
-          longitude < -180 || longitude > 180))
+          !Number.isFinite(longitude) ||
+          longitude < -180 ||
+          longitude > 180))
     ) {
       return res.status(400).json({
         status: "error",
@@ -216,6 +228,177 @@ app.post("/api/ads", async (req, res) => {
   }
 });
 
+// نمایش، جست‌وجو و فیلتر آگهی‌ها
+app.get("/api/ads", async (req, res) => {
+  try {
+    const {
+      adType,
+      animalCategory,
+      search
+    } = req.query;
+
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 20);
+
+    // اعتبارسنجی صفحه‌بندی
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 50
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid page or limit"
+      });
+    }
+
+    // اعتبارسنجی فیلتر نوع آگهی
+    if (
+      adType !== undefined &&
+      (typeof adType !== "string" ||
+        !["LOST", "FOUND"].includes(adType))
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid ad type filter"
+      });
+    }
+
+    // اعتبارسنجی فیلتر دسته‌بندی حیوان
+    if (
+      animalCategory !== undefined &&
+      (typeof animalCategory !== "string" ||
+        !["DOG", "CAT", "BIRD", "OTHER"].includes(animalCategory))
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid animal category filter"
+      });
+    }
+
+    // اعتبارسنجی متن جست‌وجو
+    if (
+      search !== undefined &&
+      (typeof search !== "string" || search.length > 100)
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid search text"
+      });
+    }
+
+    // فقط آگهی‌های فعال و منقضی‌نشده
+    const where = {
+      status: "ACTIVE",
+      OR: [
+        { expiresAt: null },
+        { expiresAt: { gt: new Date() } }
+      ]
+    };
+
+    if (adType) {
+      where.adType = adType;
+    }
+
+    if (animalCategory) {
+      where.animalCategory = animalCategory;
+    }
+
+    const searchText =
+      typeof search === "string" ? search.trim() : "";
+
+    // جست‌وجو در مشخصات آگهی و محل
+    if (searchText) {
+      where.AND = [
+        {
+          OR: [
+            {
+              animalType: {
+                contains: searchText,
+                mode: "insensitive"
+              }
+            },
+            {
+              animalName: {
+                contains: searchText,
+                mode: "insensitive"
+              }
+            },
+            {
+              description: {
+                contains: searchText,
+                mode: "insensitive"
+              }
+            },
+            {
+              location: {
+                contains: searchText,
+                mode: "insensitive"
+              }
+            }
+          ]
+        }
+      ];
+    }
+
+    const skip = (page - 1) * limit;
+
+    if (!Number.isSafeInteger(skip)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Page number is too large"
+      });
+    }
+
+    // دریافت آگهی‌ها و تعداد کل نتایج
+    const [ads, total] = await Promise.all([
+      prisma.ad.findMany({
+        where,
+        orderBy: {
+          createdAt: "desc"
+        },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          adType: true,
+          status: true,
+          animalCategory: true,
+          animalType: true,
+          animalName: true,
+          description: true,
+          imageUrl: true,
+          location: true,
+          seenAt: true,
+          createdAt: true
+        }
+      }),
+
+      prisma.ad.count({ where })
+    ]);
+
+    res.json({
+      status: "success",
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      ads
+    });
+
+  } catch (error) {
+    console.error("Get ads error:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Could not retrieve ads"
+    });
+  }
+});
+
+// راه‌اندازی سرور
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
