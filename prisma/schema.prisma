@@ -32,6 +32,23 @@ enum ContactMethod {
   BOTH
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id              String    @id @default(cuid())
+  phone           String    @unique
+  phoneVerifiedAt DateTime?
+  role            UserRole  @default(USER)
+
+  ads             Ad[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
 model Ad {
   id             String          @id @default(cuid())
   adType         AdType
@@ -55,6 +72,9 @@ model Ad {
   phone          String?
   telegram       String?
 
+  ownerId        String?
+  owner          User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   expiresAt      DateTime?
@@ -63,4 +83,5 @@ model Ad {
   @@index([animalCategory])
   @@index([createdAt])
   @@index([latitude, longitude])
+  @@index([ownerId])
 }
