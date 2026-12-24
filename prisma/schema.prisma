@@ -8,17 +8,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// نوع آگهی
 enum AdType {
   LOST
   FOUND
 }
 
+// وضعیت آگهی
 enum AdStatus {
   ACTIVE
   RESOLVED
   EXPIRED
 }
 
+// دسته‌بندی حیوان
 enum AnimalCategory {
   DOG
   CAT
@@ -26,17 +29,20 @@ enum AnimalCategory {
   OTHER
 }
 
+// روش ارتباط
 enum ContactMethod {
   PHONE
   TELEGRAM
   BOTH
 }
 
+// سطح دسترسی کاربر
 enum UserRole {
   USER
   ADMIN
 }
 
+// کاربران ردپا
 model User {
   id              String    @id @default(cuid())
   phone           String    @unique
@@ -49,6 +55,7 @@ model User {
   updatedAt       DateTime  @updatedAt
 }
 
+// آگهی‌های گمشده و پیدا‌شده
 model Ad {
   id             String          @id @default(cuid())
   adType         AdType
@@ -84,4 +91,19 @@ model Ad {
   @@index([createdAt])
   @@index([latitude, longitude])
   @@index([ownerId])
+}
+
+// درخواست‌های تأیید شماره موبایل
+model PhoneVerification {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([expiresAt])
 }
