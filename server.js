@@ -240,7 +240,6 @@ app.get("/api/ads", async (req, res) => {
     const page = Number(req.query.page || 1);
     const limit = Number(req.query.limit || 20);
 
-    // اعتبارسنجی صفحه‌بندی
     if (
       !Number.isSafeInteger(page) ||
       page < 1 ||
@@ -254,7 +253,6 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // اعتبارسنجی فیلتر نوع آگهی
     if (
       adType !== undefined &&
       (typeof adType !== "string" ||
@@ -266,7 +264,6 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // اعتبارسنجی فیلتر دسته‌بندی حیوان
     if (
       animalCategory !== undefined &&
       (typeof animalCategory !== "string" ||
@@ -278,7 +275,6 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // اعتبارسنجی متن جست‌وجو
     if (
       search !== undefined &&
       (typeof search !== "string" || search.length > 100)
@@ -289,7 +285,6 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // فقط آگهی‌های فعال و منقضی‌نشده
     const where = {
       status: "ACTIVE",
       OR: [
@@ -309,7 +304,6 @@ app.get("/api/ads", async (req, res) => {
     const searchText =
       typeof search === "string" ? search.trim() : "";
 
-    // جست‌وجو در مشخصات آگهی و محل
     if (searchText) {
       where.AND = [
         {
@@ -352,7 +346,6 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // دریافت آگهی‌ها و تعداد کل نتایج
     const [ads, total] = await Promise.all([
       prisma.ad.findMany({
         where,
@@ -394,6 +387,90 @@ app.get("/api/ads", async (req, res) => {
     res.status(500).json({
       status: "error",
       message: "Could not retrieve ads"
+    });
+  }
+});
+
+// دریافت جزئیات یک آگهی
+app.get("/api/ads/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id || id.length > 100) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid ad ID"
+      });
+    }
+
+    const ad = await prisma.ad.findFirst({
+      where: {
+        id,
+        status: "ACTIVE",
+        OR: [
+          { expiresAt: null },
+          { expiresAt: { gt: new Date() } }
+        ]
+      },
+      select: {
+        id: true,
+        adType: true,
+        status: true,
+        animalCategory: true,
+        animalType: true,
+        animalName: true,
+        description: true,
+        imageUrl: true,
+        location: true,
+        latitude: true,
+        longitude: true,
+        seenAt: true,
+        posterName: true,
+        contactMethod: true,
+        phone: true,
+        telegram: true,
+        createdAt: true
+      }
+    });
+
+    if (!ad) {
+      return res.status(404).json({
+        status: "error",
+        message: "Ad not found"
+      });
+    }
+
+    // نمایش اطلاعات تماس مطابق روش انتخاب‌شده
+    const contact = {
+      method: ad.contactMethod,
+      phone:
+        ad.contactMethod === "PHONE" ||
+        ad.contactMethod === "BOTH"
+          ? ad.phone
+          : null,
+      telegram:
+        ad.contactMethod === "TELEGRAM" ||
+        ad.contactMethod === "BOTH"
+          ? ad.telegram
+          : null
+    };
+
+    const { phone, telegram, contactMethod, ...publicAd } = ad;
+
+    res.json({
+      status: "success",
+      ad: {
+        ...publicAd,
+        contact
+      }
+    });
+
+  } catch (error) {
+    console.error("Get ad details error:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Could not retrieve ad details"
     });
   }
 });
