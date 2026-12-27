@@ -348,11 +348,12 @@ function render(){
  el.innerHTML=active.length?active.map(card).join(''):(allEntries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
  let old=document.getElementById('inactiveListings');if(!old){old=document.createElement('div');old.id='inactiveListings';old.className='wrap';old.style.marginTop='18px';document.getElementById('listings').appendChild(old)}
  old.innerHTML=inactive.length?'<h3 class="expired-heading">آگهی‌های غیرفعال این دستگاه (فقط برای مدیریت محلی)</h3><div class="list">'+inactive.map(card).join('')+'</div>':'';
- const countEl=document.getElementById('searchResultsCount');
- if(countEl)countEl.textContent='نتیجه جست‌وجو: '+active.length+' آگهی پیدا شد.';
 }
 function runSearch(){
  render();
+ const countEl=document.getElementById('searchResultsCount');
+ const resultCount=document.querySelectorAll('#list .listing').length;
+ if(countEl)countEl.textContent='نتیجه جست‌وجو: '+resultCount+' آگهی پیدا شد.';
  const target=document.getElementById('listings');
  if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
