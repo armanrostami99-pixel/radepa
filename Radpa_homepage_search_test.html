@@ -374,7 +374,9 @@ async function loadServerAds(){
   status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد. آگهی‌های همین دستگاه نیز جداگانه نمایش داده می‌شوند.';
   status.style.background='#eaf6f3';status.style.color='#39736c';
  }catch(error){
-  status.textContent='دریافت آگهی‌های آنلاین فعلاً ممکن نشد؛ آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند.';
+  console.error('Radpa API request failed:',error);
+  const detail=error&&error.message?String(error.message):'خطای نامشخص';
+  status.textContent='دریافت آگهی‌های آنلاین فعلاً ممکن نشد؛ آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند. (جزئیات فنی: '+detail+')';
   status.style.background='#fff3e5';status.style.color='#9a5a16';
  }
  render();
