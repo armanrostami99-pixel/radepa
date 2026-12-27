@@ -70,7 +70,7 @@ h1 span{color:var(--orange)}
 .searchbox:before{content:"⌕";position:absolute;right:15px;top:3px;font-size:25px;color:#928b82}
 .filters{display:flex;gap:7px;flex-wrap:wrap}
 .filter-select,.filter-city{border:1px solid var(--line);background:#fff;color:#514b44;padding:9px 12px;border-radius:12px;font-size:12px;min-width:125px;max-width:180px;outline:none}
-.location-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.location-filters .filter-select{min-width:145px}.location-filters .filter-city{min-width:145px;max-width:220px}.location-filters .filter-city:disabled{background:#f5f1eb;color:#aaa;cursor:not-allowed}.clear-location{border:1px solid var(--line);background:#fff;border-radius:11px;padding:9px 12px;color:#6f6962;font:inherit;font-size:12px;font-weight:700}.location-help{width:100%;color:var(--muted);font-size:11px}
+.location-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.location-filters .filter-select{min-width:145px}.location-filters .filter-city{min-width:145px;max-width:220px}.location-filters .filter-city:disabled{background:#f5f1eb;color:#aaa;cursor:not-allowed}.search-submit{width:100%;border:0;border-radius:14px;background:var(--teal);color:#fff;padding:13px 18px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;margin-top:8px}.search-submit:active{transform:translateY(1px)}.location-help{width:100%;color:var(--muted);font-size:11px}
 .filter-select:focus,.filter-city:focus{border-color:var(--teal)}
 .filter{border:1px solid var(--line);background:#fff;color:#6f6962;padding:8px 13px;border-radius:30px;font-size:12px;font-weight:700}
 .filter.active{background:var(--ink);border-color:var(--ink);color:white}
@@ -176,15 +176,16 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  <div class="panel">
   <div class="section-head"><div><h2>جست‌وجوی آگهی‌ها</h2><p>آگهی‌های گمشده، مشاهده‌شده و حیوانات پیدا‌شده را بررسی کن.</p></div></div>
    <div class="tools">
-    <div class="searchbox"><input id="search" placeholder="جست‌وجو بر اساس عنوان یا توضیحات…" oninput="render()"></div>
-    <select id="speciesFilter" class="filter-select" onchange="render()" aria-label="فیلتر نوع حیوان"><option value="">همه حیوانات</option><option value="گربه">گربه</option><option value="سگ">سگ</option><option value="پرنده">پرنده</option><option value="سایر">سایر حیوانات</option></select>
-    <div class="location-filters"><select id="provinceFilter" class="filter-select" onchange="handleProvinceFilterChange()" aria-label="فیلتر استان"><option value="">همه استان‌ها</option></select><input id="cityFilter" class="filter-city" list="citySuggestions" placeholder="ابتدا استان را انتخاب کن" oninput="render()" aria-label="فیلتر شهر" disabled><datalist id="citySuggestions"></datalist><input id="neighborhoodFilter" class="filter-city" placeholder="محله یا محدوده" oninput="render()" aria-label="فیلتر محله یا محدوده"><button class="clear-location" type="button" onclick="clearLocationFilters()">پاک‌کردن</button><small class="location-help">با انتخاب استان، فهرست شهرهای همان استان فعال می‌شود؛ برای محدودکردن نتیجه‌ها نام محله را هم وارد کن.</small></div>
+    <div class="searchbox"><input id="search" placeholder="جست‌وجو بر اساس عنوان یا توضیحات…" ></div>
+    <select id="speciesFilter" class="filter-select"  aria-label="فیلتر نوع حیوان"><option value="">همه حیوانات</option><option value="گربه">گربه</option><option value="سگ">سگ</option><option value="پرنده">پرنده</option><option value="سایر">سایر حیوانات</option></select>
+    <div class="location-filters"><select id="provinceFilter" class="filter-select" onchange="handleProvinceFilterChange()" aria-label="فیلتر استان"><option value="">همه استان‌ها</option></select><input id="cityFilter" class="filter-city" list="citySuggestions" placeholder="ابتدا استان را انتخاب کن" oninput="render()" aria-label="فیلتر شهر" disabled><datalist id="citySuggestions"></datalist><input id="neighborhoodFilter" class="filter-city" placeholder="محله یا محدوده" oninput="render()" aria-label="فیلتر محله یا محدوده"><small class="location-help">با انتخاب استان، فهرست شهرهای همان استان فعال می‌شود؛ برای محدودکردن نتیجه‌ها نام محله را هم وارد کن.</small></div>
     <div class="filters">
      <button class="filter active" onclick="setFilter('all',this)">همه آگهی‌ها</button>
      <button class="filter" onclick="setFilter('lost',this)">گمشده</button>
      <button class="filter" onclick="setFilter('sighted',this)">مشاهده‌شده</button>
      <button class="filter" onclick="setFilter('caring',this)">پیداشده و تحت مراقبت</button>
     </div>
+    <button class="search-submit" type="button" onclick="render()">جست‌وجو</button>
    </div>
  </div>
 </section>
@@ -269,7 +270,7 @@ cleanupEntries();
 function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries));return true}catch(e){alert('فضای ذخیره‌سازی مرورگر کافی نیست. یک یا چند آگهی قدیمی را حذف کن و دوباره تلاش کن.');return false}}
 function openForm(t,id=null){document.getElementById('form').reset();editingId=id;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>e.id===id);if(x){for(const k of ['title','species','features','location','date','contact','contactMethod','desc']){const el=document.getElementById(k);if(el)el.value=x[k]||''}if(x.date)document.getElementById('date').dataset.jalali=x.date;document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
 function closeForm(){document.getElementById('modal').style.display='none'}
-function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()}
+function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
 async function compressPhoto(file){
  let source,width,height,bitmap;
  if('createImageBitmap' in window){bitmap=await createImageBitmap(file);source=bitmap;width=bitmap.width;height=bitmap.height}
@@ -306,9 +307,8 @@ let iranCities=[];
 function normalizeLocationText(value){return String(value||'').trim().toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u200e]/g,'').replace(/[\u064b-\u065f]/g,'')}
 function initProvinceFilter(){const el=document.getElementById('provinceFilter');if(!el)return;el.innerHTML='<option value="">همه استان‌ها</option>'+IRAN_PROVINCES.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')}
 function updateCitySuggestions(){const provinceId=document.getElementById('provinceFilter').value,cityInput=document.getElementById('cityFilter'),list=document.getElementById('citySuggestions');const available=iranCities.filter(c=>!provinceId||String(c.p)===provinceId).sort((a,b)=>a.n.localeCompare(b.n,'fa'));list.innerHTML=available.map(c=>'<option value="'+esc(c.n)+'"></option>').join('');cityInput.disabled=!provinceId;cityInput.placeholder=provinceId?'همه شهرهای این استان':'ابتدا استان را انتخاب کن'}
-function handleProvinceFilterChange(){document.getElementById('cityFilter').value='';updateCitySuggestions();render()}
-function clearLocationFilters(){document.getElementById('provinceFilter').value='';document.getElementById('cityFilter').value='';document.getElementById('neighborhoodFilter').value='';updateCitySuggestions();render()}
-async function loadIranCities(){try{const response=await fetch('./data/iran-cities.json',{cache:'force-cache'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data)||!data.length)throw new Error('invalid city data');iranCities=data;updateCitySuggestions();render()}catch(error){const help=document.querySelector('.location-help');if(help)help.textContent='فهرست شهرها بارگذاری نشد؛ فیلتر استان و محدوده همچنان قابل استفاده است.'}}
+function handleProvinceFilterChange(){document.getElementById('cityFilter').value='';updateCitySuggestions()}
+async function loadIranCities(){try{const response=await fetch('./data/iran-cities.json',{cache:'force-cache'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data)||!data.length)throw new Error('invalid city data');iranCities=data;updateCitySuggestions()}catch(error){const help=document.querySelector('.location-help');if(help)help.textContent='فهرست شهرها بارگذاری نشد؛ فیلتر استان و محدوده همچنان قابل استفاده است.'}}
 function locationMatchesAd(ad,provinceId,cityValue,areaValue){const location=normalizeLocationText(ad.location);const city=normalizeLocationText(cityValue);const area=normalizeLocationText(areaValue);if(area&&!location.includes(area))return false;if(city&&!location.includes(city))return false;if(provinceId){const province=IRAN_PROVINCES.find(p=>String(p.id)===provinceId);if(!province)return false;const provinceName=normalizeLocationText(province.name);const provinceCityNames=iranCities.filter(c=>String(c.p)===provinceId).map(c=>normalizeLocationText(c.n));if(!location.includes(provinceName)&&!provinceCityNames.some(name=>name&&location.includes(name)))return false}return true}
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
