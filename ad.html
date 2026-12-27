@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff7ed">
+<title>جزئیات آگهی | ردپا</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 14px;background:#fff7ed;color:#252525;font-family:Tahoma,Arial,sans-serif;line-height:2}.card{max-width:680px;margin:24px auto;background:#fffdf9;border:1px solid #eee5da;border-radius:22px;padding:22px;box-shadow:0 12px 35px #43301c12}.brand{color:#087f76;font-weight:bold;font-size:20px}h1{font-size:23px;margin:8px 0;color:#d95e08}.muted{color:#77736e;font-size:13px}.photo{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:14px;background:#f4eee6;margin:16px 0}.line{padding:9px 0;border-bottom:1px solid #eee5da}.btn{display:inline-block;margin-top:16px;border:0;border-radius:11px;padding:10px 16px;background:#12a99b;color:#fff;text-decoration:none;font-weight:bold}.error{color:#a94e0b;background:#fff0df;padding:12px;border-radius:12px}.contact{background:#eaf6f3;padding:12px;border-radius:12px;margin-top:14px;overflow-wrap:anywhere}a{color:#087f76}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="brand">🐾 ردپا</div>
+<div id="state" class="muted">در حال دریافت آگهی…</div>
+<section id="content" hidden>
+<h1 id="title"></h1>
+<img id="photo" class="photo" hidden alt="تصویر حیوان">
+<div class="line"><b>نوع حیوان:</b> <span id="species"></span></div>
+<div class="line"><b>محدوده:</b> <span id="location"></span></div>
+<div class="line" id="dateRow" hidden><b>تاریخ ثبت‌شده:</b> <span id="date"></span></div>
+<p id="description"></p>
+<div id="contact" class="contact" hidden></div>
+<a class="btn" href="https://armanrostami99-pixel.github.io/radepa/">مشاهده آگهی‌های دیگر ردپا</a>
+</section>
+</main>
+<script>
+const API='https://radpa-server.onrender.com/api/ads/';
+const id=new URLSearchParams(location.search).get('id');
+const state=document.getElementById('state');
+const text=(id,value)=>document.getElementById(id).textContent=value||'ثبت نشده';
+function formatDate(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleDateString('fa-IR')}
+(async()=>{
+ if(!id){state.className='error';state.textContent='شناسه آگهی در لینک وجود ندارد.';return}
+ try{
+  const response=await fetch(API+encodeURIComponent(id),{headers:{Accept:'application/json'}});
+  const data=await response.json();
+  if(!response.ok||data.status!=='success'||!data.ad)throw new Error(response.status===404?'این آگهی پیدا نشد یا دیگر فعال نیست.':'دریافت آگهی با مشکل روبه‌رو شد.');
+  const ad=data.ad;
+  text('title',ad.animalName||ad.animalType||'آگهی ردپا');
+  text('species',ad.animalType);text('location',ad.location);text('description',ad.description);
+  if(ad.seenAt){text('date',formatDate(ad.seenAt));document.getElementById('dateRow').hidden=false}
+  if(ad.imageUrl&&(/^(https?:\/\/|data:image\/)/i).test(ad.imageUrl)){const img=document.getElementById('photo');img.src=ad.imageUrl;img.hidden=false}
+  const c=ad.contact||{},parts=[];
+  if(c.phone)parts.push('تلفن: '+c.phone);
+  if(c.telegram)parts.push('تلگرام: '+c.telegram);
+  if(parts.length){const el=document.getElementById('contact');el.textContent='راه ارتباط با ثبت‌کننده: '+parts.join(' | ');el.hidden=false}
+  document.getElementById('content').hidden=false;state.hidden=true;
+  document.title=(ad.animalName||ad.animalType||'آگهی')+' | ردپا';
+ }catch(error){state.className='error';state.textContent=error.message||'خطا در دریافت آگهی.'}
+})();
+</script>
+</body>
+</html>
