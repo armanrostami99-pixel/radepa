@@ -157,7 +157,6 @@ app.post("/api/ads", async (req, res) => {
       adType,
       animalCategory,
       animalType,
-      description,
       location,
       posterName,
       contactMethod
@@ -294,7 +293,7 @@ app.post("/api/ads", async (req, res) => {
           typeof animalName === "string" && animalName.trim()
             ? animalName.trim()
             : null,
-        description: description.trim(),
+        description: description.trim() || "توضیحی ثبت نشده است",
         imageUrl: cleanImageUrl,
         location: location.trim(),
         latitude: latitude ?? null,
