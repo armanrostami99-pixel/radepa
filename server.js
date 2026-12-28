@@ -811,6 +811,7 @@ app.patch("/api/ads/:id", async (req, res) => {
         location: true, seenAt: true, createdAt: true, expiresAt: true
       }
     });
+    if (ad.imageUrl !== imageUrl) await deleteCloudinaryAdImage(ad.imageUrl);
     res.json({ status: "success", ad: updated });
   } catch (error) {
     console.error("Update ad error:", error);
@@ -824,6 +825,7 @@ app.delete("/api/ads/:id", async (req, res) => {
     const ad = await findOwnedAd(req, res);
     if (!ad) return;
     await prisma.ad.delete({ where: { id: ad.id } });
+    await deleteCloudinaryAdImage(ad.imageUrl);
     res.json({ status: "success", message: "Ad deleted" });
   } catch (error) {
     console.error("Delete ad error:", error);
