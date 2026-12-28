@@ -982,6 +982,8 @@ app.get("/api/admin/setup-status", async (req, res) => {
       setupRequired: count === 0,
       setupAvailable: count === 0 && sessionReady &&
         typeof process.env.ADMIN_BOOTSTRAP_TOKEN === "string" &&
+        process.env.ADMIN_BOOTSTRAP_TOKEN.length >= 32,
+      recoveryAvailable: count > 0 && typeof process.env.ADMIN_BOOTSTRAP_TOKEN === "string" &&
         process.env.ADMIN_BOOTSTRAP_TOKEN.length >= 32
     });
   } catch (error) {
