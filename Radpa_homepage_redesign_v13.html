@@ -70,6 +70,7 @@ h1 span{color:var(--orange)}
 .searchbox:before{content:"⌕";position:absolute;right:15px;top:3px;font-size:25px;color:#928b82}
 .filters{display:flex;gap:7px;flex-wrap:wrap}
 .filter-select,.filter-city{border:1px solid var(--line);background:#fff;color:#514b44;padding:9px 12px;border-radius:12px;font-size:12px;min-width:125px;max-width:180px;outline:none}
+.location-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.location-filters .filter-select{min-width:145px}.location-filters .filter-city{min-width:145px;max-width:220px}.location-filters .filter-city:disabled{background:#f5f1eb;color:#aaa;cursor:not-allowed}.search-submit{width:100%;border:0;border-radius:14px;background:var(--teal);color:#fff;padding:13px 18px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;margin-top:8px}.search-submit:active{transform:translateY(1px)}.location-help{width:100%;color:var(--muted);font-size:11px}
 .filter-select:focus,.filter-city:focus{border-color:var(--teal)}
 .filter{border:1px solid var(--line);background:#fff;color:#6f6962;padding:8px 13px;border-radius:30px;font-size:12px;font-weight:700}
 .filter.active{background:var(--ink);border-color:var(--ink);color:white}
@@ -175,15 +176,16 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  <div class="panel">
   <div class="section-head"><div><h2>جست‌وجوی آگهی‌ها</h2><p>آگهی‌های گمشده، مشاهده‌شده و حیوانات پیدا‌شده را بررسی کن.</p></div></div>
    <div class="tools">
-    <div class="searchbox"><input id="search" placeholder="جست‌وجو بر اساس عنوان یا توضیحات…" oninput="render()"></div>
-    <select id="speciesFilter" class="filter-select" onchange="render()" aria-label="فیلتر نوع حیوان"><option value="">همه حیوانات</option><option value="گربه">گربه</option><option value="سگ">سگ</option><option value="پرنده">پرنده</option><option value="سایر">سایر حیوانات</option></select>
-    <input id="cityFilter" class="filter-city" placeholder="شهر یا محله" oninput="render()" aria-label="فیلتر شهر یا محله">
+    <div class="searchbox"><input id="search" placeholder="جست‌وجو بر اساس عنوان یا توضیحات…" ></div>
+    <select id="speciesFilter" class="filter-select"  aria-label="فیلتر نوع حیوان"><option value="">همه حیوانات</option><option value="گربه">گربه</option><option value="سگ">سگ</option><option value="پرنده">پرنده</option><option value="سایر">سایر حیوانات</option></select>
+    <div class="location-filters"><select id="provinceFilter" class="filter-select" onchange="handleProvinceFilterChange()" aria-label="فیلتر استان"><option value="">همه استان‌ها</option></select><input id="cityFilter" class="filter-city" list="citySuggestions" placeholder="ابتدا استان را انتخاب کن"  aria-label="فیلتر شهر" disabled><datalist id="citySuggestions"></datalist><input id="neighborhoodFilter" class="filter-city" placeholder="محله یا محدوده"  aria-label="فیلتر محله یا محدوده"><small class="location-help">با انتخاب استان، فهرست شهرهای همان استان فعال می‌شود؛ برای محدودکردن نتیجه‌ها نام محله را هم وارد کن.</small></div>
     <div class="filters">
      <button class="filter active" onclick="setFilter('all',this)">همه آگهی‌ها</button>
      <button class="filter" onclick="setFilter('lost',this)">گمشده</button>
      <button class="filter" onclick="setFilter('sighted',this)">مشاهده‌شده</button>
      <button class="filter" onclick="setFilter('caring',this)">پیداشده و تحت مراقبت</button>
     </div>
+    <button class="search-submit" type="button" onclick="runSearch()">جست‌وجو</button>
    </div>
  </div>
 </section>
@@ -198,6 +200,8 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  <section class="listing-section" id="listings">
   <div class="wrap panel">
    <div class="section-head"><div><h2>آگهی‌های ردپا</h2><p>آگهی‌های ثبت‌شده را جست‌وجو و بررسی کن.</p></div></div>
+   <p id="searchResultsCount" class="muted-note" aria-live="polite" style="margin:10px 0 14px">برای دیدن نتیجه‌ها، جست‌وجو را بزن.</p>
+   <p id="serverStatus" role="status" style="margin:10px 0 16px;padding:10px 13px;border-radius:11px;background:#f5f1eb;color:#756e66;font-size:12px">در حال دریافت آگهی‌های ثبت‌شده در ردپا…</p>
    <div id="list" class="list"></div>
   </div>
  </section>
@@ -228,9 +232,9 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   <label>نوع حیوان</label><input id="species" type="text" required placeholder="مثلاً سگ، گربه، خرگوش، همستر…">
   <label>رنگ و ویژگی‌ها</label><input id="features" placeholder="رنگ، اندازه، نشانه‌های خاص">
   <label>محل تقریبی (شهر یا محله)</label><input id="location" required placeholder="مثلاً تهران، محله ونک…">
-  <label>تاریخ مشاهده یا زمان تقریبی</label>
+  <label id="dateLabel">تاریخ مشاهده</label>
   <div class="date-picker-wrap">
-   <input id="date" type="text" readonly placeholder="برای انتخاب تاریخ لمس کن" onclick="toggleJalaliCalendar()" aria-label="تاریخ شمسی مشاهده">
+   <input id="date" type="text" readonly placeholder="برای انتخاب تاریخ لمس کن" onclick="toggleJalaliCalendar()" aria-label="تاریخ شمسی">
    <button class="date-open" type="button" onclick="toggleJalaliCalendar()">📅 انتخاب تاریخ</button>
    <div id="jalaliCalendar" class="jalali-calendar" hidden>
     <div class="jalali-cal-head"><button type="button" onclick="changeJalaliMonth(-1)">‹</button><strong id="jalaliMonthLabel"></strong><button type="button" onclick="changeJalaliMonth(1)">›</button></div>
@@ -242,21 +246,22 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   <small class="field-help">تاریخ را از تقویم شمسی انتخاب کن؛ اگر دقیق نمی‌دانی، می‌توانی خالی بگذاری.</small>
   <label>روش ارتباط ترجیحی</label>
   <select id="contactMethod">
-   <option value="both">تماس تلفنی یا پیام از داخل سایت</option>
-   <option value="phone">فقط تماس تلفنی (با نمایش شماره)</option>
-   <option value="message">فقط پیام از داخل سایت</option>
+   <option value="PHONE">فقط تماس تلفنی</option>
+   <option value="TELEGRAM">فقط تلگرام</option>
+   <option value="BOTH">تماس تلفنی و تلگرام</option>
   </select>
-  <label>شماره تماس (در صورت انتخاب تماس تلفنی)</label><input id="contact" placeholder="شماره‌ای که با اجازه خودت نمایش داده می‌شود">
-  <div class="notice">در این نسخه آزمایشی، پیام‌رسان داخلی هنوز فعال نیست. اگر روش پیام را انتخاب کنی، این ترجیح ذخیره می‌شود اما ارسال پیام پس از راه‌اندازی بخش کاربران و سرور فعال خواهد شد.</div>
+  <label>شماره تماس</label><input id="phone" type="tel" inputmode="tel" placeholder="شماره تماس با اجازه خودت">
+  <label>شناسه تلگرام</label><input id="telegram" placeholder="مثلاً @username">
+  <div class="notice">روش‌های این فرم با قابلیت‌های فعلی سرور ردپا هماهنگ شده‌اند. اطلاعات تماس فقط برای روش انتخاب‌شده استفاده می‌شوند؛ پیام‌رسان داخلی سایت هنوز فعال نیست.</div>
   <label>توضیحات</label><textarea id="desc" rows="3" placeholder="جزئیات بیشتر…"></textarea>
-  <label>عکس حیوان</label><input id="photo" type="file" accept="image/*">
-  <div class="notice">در نسخه آزمایشی، آگهی فقط روی همین دستگاه ذخیره می‌شود. شماره تماس فقط در صورت انتخاب روش تماس تلفنی در جزئیات آگهی نمایش داده می‌شود. محل تقریبی مثل شهر یا محله کافی است؛ نشانی منزل و اطلاعات بانکی را وارد نکن. ثبت محدوده زندگی برای هشدارهای محله‌ای اختیاری است.</div>
+  <label>عکس حیوان <span style="color:#d95e08">*</span></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+  <div class="notice">برای ثبت آگهی آنلاین، عکس الزامی است. عکس پس از فشرده‌سازی در فضای امن ردپا بارگذاری می‌شود؛ فرمت‌های JPG، PNG و WebP پذیرفته می‌شوند. حداکثر حجم فایل ارسالی به سرور ۵ مگابایت است. محل تقریبی مثل شهر یا محله کافی است؛ نشانی منزل و اطلاعات بانکی را وارد نکن.</div>
   <label class="policy-check"><input id="policyAgree" type="checkbox" required><span>تأیید می‌کنم که ردپا فقط برای کمک به پیدا کردن حیوانات است و در آن خریدوفروش یا درخواست و تبادل پول برای تحویل حیوان مجاز نیست.</span></label>
   <button class="btn btn-orange" style="width:100%;margin-top:14px" type="submit">ثبت آگهی</button>
  </form>
 </div></div>
 <script>
-let entries=[];let filter='all';let editingId=null;let adoptions=[];try{adoptions=JSON.parse(localStorage.getItem('redpa_adoptions')||'[]')}catch(e){adoptions=[]}
+let entries=[];let serverEntries=[];let filter='all';let editingId=null;let adoptions=[];try{adoptions=JSON.parse(localStorage.getItem('redpa_adoptions')||'[]')}catch(e){adoptions=[]}
 try{entries=JSON.parse(localStorage.getItem('redpa_entries')||'[]')}catch(e){entries=[]}
 const AD_VALIDITY_MS=30*24*60*60*1000, AD_GRACE_MS=15*24*60*60*1000;
 function entryCreatedAt(x){const n=Number(x.createdAt||x.id);return Number.isFinite(n)&&n>0?n:Date.now()}
@@ -265,9 +270,10 @@ function isEntryExpired(x,now=Date.now()){return x.status!=='found'&&entryExpire
 function cleanupEntries(){const now=Date.now(),before=entries.length;entries=entries.filter(x=>{const end=x.status==='found'?(Number(x.resolvedAt)||now):entryExpiresAt(x);return now<end+AD_GRACE_MS});if(entries.length!==before)save()}
 cleanupEntries();
 function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries));return true}catch(e){alert('فضای ذخیره‌سازی مرورگر کافی نیست. یک یا چند آگهی قدیمی را حذف کن و دوباره تلاش کن.');return false}}
-function openForm(t,id=null){document.getElementById('form').reset();editingId=id;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>e.id===id);if(x){for(const k of ['title','species','features','location','date','contact','contactMethod','desc']){const el=document.getElementById(k);if(el)el.value=x[k]||''}if(x.date)document.getElementById('date').dataset.jalali=x.date;document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
+function updateDateLabel(t){const labels={lost:'تاریخ گم‌شدن',caring:'تاریخ پیدا شدن',sighted:'تاریخ مشاهده'};const label=labels[t]||'تاریخ رویداد';document.getElementById('dateLabel').textContent=label;document.getElementById('date').setAttribute('aria-label',label+' به شمسی')}
+function openForm(t,id=null){document.getElementById('form').reset();editingId=id;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>e.id===id);if(x){for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=x[k]||''}const method=document.getElementById('contactMethod');if(method)method.value=({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';if(!x.phone&&x.contact)x.phone=x.contact;if(x.date)document.getElementById('date').dataset.jalali=x.date;document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
 function closeForm(){document.getElementById('modal').style.display='none'}
-function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()}
+function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
 async function compressPhoto(file){
  let source,width,height,bitmap;
  if('createImageBitmap' in window){bitmap=await createImageBitmap(file);source=bitmap;width=bitmap.width;height=bitmap.height}
@@ -275,13 +281,103 @@ async function compressPhoto(file){
  const scale=Math.min(1,1600/Math.max(width,height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);if(bitmap)bitmap.close?.();
  let quality=.84,blob;do{blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(!blob)throw new Error('encode-failed');if(blob.size<=850*1024)break;quality-=.08}while(quality>=.44);if(blob.size>900*1024)throw new Error('still-too-large');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('read-failed'));reader.readAsDataURL(blob)})
 }
+async function uploadAdPhoto(file){
+ if(!file)throw new Error('photo-required');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('photo-type');
+ if(file.size>15*1024*1024)throw new Error('photo-too-large');
+ const compressedData=await compressPhoto(file);
+ const photoBlob=await (await fetch(compressedData)).blob();
+ const formData=new FormData();
+ formData.append('photo',photoBlob,'radpa-ad.jpg');
+ const response=await fetch('https://radpa-server.onrender.com/api/uploads/image',{method:'POST',body:formData});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.status!=='success'||!result.imageUrl)throw new Error(result.message||'upload-failed');
+ return result.imageUrl;
+}
+function jalaliDateToISO(){
+ const key=document.getElementById('date').dataset.jalali||'';
+ if(!key)return null;
+ const parts=key.split('/').map(Number);
+ if(parts.length!==3||parts.some(n=>!Number.isInteger(n)))throw new Error('date-invalid');
+ const [year,month,day]=parts;
+ if(month<1||month>12||day<1||day>(month<=6?31:month<=11?30:30))throw new Error('date-invalid');
+ const date=gregorianForJalaliFirstDay(year,month);
+ date.setUTCDate(date.getUTCDate()+day-1);
+ return date.toISOString();
+}
+function animalCategoryFromText(value){
+ const text=String(value||'').trim().toLowerCase();
+ if(text.includes('سگ')||text.includes('dog'))return 'DOG';
+ if(text.includes('گربه')||text.includes('cat'))return 'CAT';
+ if(text.includes('پرنده')||text.includes('طوط')||text.includes('مرغ')||text.includes('bird'))return 'BIRD';
+ return 'OTHER';
+}
 async function submitForm(e){
- e.preventDefault();const file=document.getElementById('photo').files[0],button=document.querySelector('#form button[type="submit"]');button.disabled=true;button.textContent='در حال آماده‌سازی عکس…';
+ e.preventDefault();
+ const file=document.getElementById('photo').files[0];
+ const button=document.querySelector('#form button[type="submit"]');
+ button.disabled=true;button.textContent='در حال ارسال آگهی…';
  try{
-  if(file&&file.size>15*1024*1024){alert('حجم عکس اولیه بیشتر از ۱۵ مگابایت است. لطفاً عکس کوچک‌تری انتخاب کن.');return}
-  let photo='';if(file){if(!file.type.startsWith('image/'))throw new Error('not-image');photo=await compressPhoto(file)}
-  const now=Date.now(),previous=editingId?entries.find(x=>x.id===editingId):null;const entry={...(previous||{}),id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type:document.getElementById('type').value,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,contact:document.getElementById('contact').value,contactMethod:document.getElementById('contactMethod').value,desc:document.getElementById('desc').value,photo:photo||((previous&&previous.photo)||''),created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=entry}else entries.unshift(entry);if(!save()){if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=previous}else entries.shift();return}render();closeForm();editingId=null;alert(previous?'ویرایش آگهی روی همین دستگاه ذخیره شد.':'آگهی روی همین دستگاه ثبت شد.');
- }catch(err){alert(err.message==='still-too-large'?'حجم عکس حتی پس از فشرده‌سازی هم زیاد است. لطفاً عکس دیگری انتخاب کن.':'عکس باز یا فشرده نشد. لطفاً یک عکس معمولی با فرمت JPG یا PNG امتحان کن.')}finally{button.disabled=false;button.textContent='ثبت آگهی'}
+  const method=document.getElementById('contactMethod').value;
+  const phone=document.getElementById('phone').value.trim();
+  const telegram=document.getElementById('telegram').value.trim();
+  if((method==='PHONE'&&!phone)||(method==='TELEGRAM'&&!telegram)||(method==='BOTH'&&(!phone||!telegram))){
+   alert('اطلاعات تماس را مطابق روش انتخاب‌شده کامل کن.');return;
+  }
+  const type=document.getElementById('type').value;
+  const previous=editingId?entries.find(x=>x.id===editingId):null;
+  if(type==='sighted'||previous){
+   let photo='';
+   if(file){if(!file.type.startsWith('image/'))throw new Error('photo-type');photo=await compressPhoto(file)}
+   else if(previous)photo=previous.photo||'';
+   if(!photo)throw new Error('photo-required');
+   const now=Date.now();
+   const entry={...(previous||{}),id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,phone,telegram,contactMethod:method,desc:document.getElementById('desc').value,photo,created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};
+   if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=entry}else entries.unshift(entry);
+   if(!save())return;
+   render();closeForm();editingId=null;
+   alert(type==='sighted'?'گزارش مشاهده روی همین دستگاه ذخیره شد؛ اتصال آنلاین این نوع گزارش هنوز آماده نیست.':'ویرایش آگهی محلی ذخیره شد.');
+   return;
+  }
+  if(!file)throw new Error('photo-required');
+  const dateISO=jalaliDateToISO();
+  const imageUrl=await uploadAdPhoto(file);
+  button.textContent='در حال ثبت آگهی…';
+  const species=document.getElementById('species').value.trim();
+  const features=document.getElementById('features').value.trim();
+  const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\n\n');
+  const payload={
+   adType:type==='lost'?'LOST':'FOUND',
+   animalCategory:animalCategoryFromText(species),
+   animalType:species,
+   animalName:document.getElementById('title').value.trim(),
+   description,
+   imageUrl,
+   location:document.getElementById('location').value.trim(),
+   seenAt:dateISO,
+   posterName:'کاربر ردپا',
+   contactMethod:method,
+   phone,
+   telegram
+  };
+  const response=await fetch('https://radpa-server.onrender.com/api/ads',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.status!=='success')throw new Error(result.message||'ad-create-failed');
+  await loadServerAds();
+  closeForm();editingId=null;
+  alert('آگهی با موفقیت در ردپا ثبت شد و برای همه کاربران قابل مشاهده است.');
+ }catch(err){
+  const messages={
+   'photo-required':'انتخاب عکس حیوان الزامی است.',
+   'photo-type':'فقط عکس‌های JPG، PNG و WebP پذیرفته می‌شوند.',
+   'photo-too-large':'حجم عکس اولیه بیشتر از ۱۵ مگابایت است؛ لطفاً عکس کوچک‌تری انتخاب کن.',
+   'still-too-large':'حجم عکس پس از فشرده‌سازی مناسب نشد؛ لطفاً عکس دیگری انتخاب کن.',
+   'date-invalid':'تاریخ انتخاب‌شده معتبر نیست؛ دوباره از تقویم انتخاب کن.'
+  };
+  alert(messages[err.message]||('ثبت آگهی انجام نشد: '+err.message));
+ }finally{
+  button.disabled=false;button.textContent='ثبت آگهی';
+ }
 }
 
 const jalaliMonthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
@@ -298,21 +394,84 @@ function chooseJalaliDate(y,m,d){const input=document.getElementById('date'),key
 function selectJalaliToday(){const p=currentJalali();chooseJalaliDate(p.year,p.month,p.day)}
 function clearJalaliDate(){const input=document.getElementById('date');input.value='';delete input.dataset.jalali;document.getElementById('jalaliCalendar').hidden=true}
 
+
+const IRAN_PROVINCES=[{"id":100,"name":"مرکزی"},{"id":101,"name":"گیلان"},{"id":102,"name":"مازندران"},{"id":103,"name":"آذربایجان شرقی"},{"id":104,"name":"آذربایجان غربی"},{"id":105,"name":"کرمانشاه"},{"id":106,"name":"خوزستان"},{"id":107,"name":"فارس"},{"id":108,"name":"کرمان"},{"id":109,"name":"خراسان رضوی"},{"id":110,"name":"اصفهان"},{"id":111,"name":"سیستان و بلوچستان"},{"id":112,"name":"کردستان"},{"id":113,"name":"همدان"},{"id":114,"name":"چهارمحال و بختیاری"},{"id":115,"name":"لرستان"},{"id":116,"name":"ایلام"},{"id":117,"name":"کهگیلویه و بویراحمد"},{"id":118,"name":"بوشهر"},{"id":119,"name":"زنجان"},{"id":120,"name":"سمنان"},{"id":121,"name":"یزد"},{"id":122,"name":"هرمزگان"},{"id":123,"name":"تهران"},{"id":124,"name":"اردبیل"},{"id":125,"name":"قم"},{"id":126,"name":"قزوین"},{"id":127,"name":"گلستان"},{"id":128,"name":"خراسان شمالی"},{"id":129,"name":"خراسان جنوبی"},{"id":130,"name":"البرز"}];
+let iranCities=[];
+function normalizeLocationText(value){return String(value||'').trim().toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u200e]/g,'').replace(/[\u064b-\u065f]/g,'')}
+function initProvinceFilter(){const el=document.getElementById('provinceFilter');if(!el)return;el.innerHTML='<option value="">همه استان‌ها</option>'+IRAN_PROVINCES.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')}
+function updateCitySuggestions(){const provinceId=document.getElementById('provinceFilter').value,cityInput=document.getElementById('cityFilter'),list=document.getElementById('citySuggestions');const available=iranCities.filter(c=>!provinceId||String(c.p)===provinceId).sort((a,b)=>a.n.localeCompare(b.n,'fa'));list.innerHTML=available.map(c=>'<option value="'+esc(c.n)+'"></option>').join('');cityInput.disabled=!provinceId;cityInput.placeholder=provinceId?'همه شهرهای این استان':'ابتدا استان را انتخاب کن'}
+function handleProvinceFilterChange(){document.getElementById('cityFilter').value='';updateCitySuggestions()}
+async function loadIranCities(){try{const response=await fetch('./data/iran-cities.json',{cache:'force-cache'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data)||!data.length)throw new Error('invalid city data');iranCities=data;updateCitySuggestions()}catch(error){const help=document.querySelector('.location-help');if(help)help.textContent='فهرست شهرها بارگذاری نشد؛ فیلتر استان و محدوده همچنان قابل استفاده است.'}}
+function locationMatchesAd(ad,provinceId,cityValue,areaValue){const location=normalizeLocationText(ad.location);const city=normalizeLocationText(cityValue);const area=normalizeLocationText(areaValue);if(area&&!location.includes(area))return false;if(city&&!location.includes(city))return false;if(provinceId){const province=IRAN_PROVINCES.find(p=>String(p.id)===provinceId);if(!province)return false;const provinceName=normalizeLocationText(province.name);const provinceCityNames=iranCities.filter(c=>String(c.p)===provinceId).map(c=>normalizeLocationText(c.n));if(!location.includes(provinceName)&&!provinceCityNames.some(name=>name&&location.includes(name)))return false}return true}
+
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
  cleanupEntries();
  let q=document.getElementById('search').value.trim().toLowerCase();
  let sp=document.getElementById('speciesFilter').value;
- let city=document.getElementById('cityFilter').value.trim().toLowerCase();
+ let provinceId=document.getElementById('provinceFilter').value;
+ let city=document.getElementById('cityFilter').value.trim();
+ let area=document.getElementById('neighborhoodFilter').value.trim();
  let knownSpecies=['گربه','سگ','پرنده'];let normalizedSpecies=x=>(x.species||'').trim().toLowerCase();
- let matches=x=>(filter==='all'||x.type===filter)&&(!sp||(sp==='سایر'?!knownSpecies.includes(normalizedSpecies(x)):normalizedSpecies(x)===sp))&&(!city||(x.location||'').toLowerCase().includes(city))&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
- const now=Date.now(),active=entries.filter(x=>x.status!=='found'&&!isEntryExpired(x)&&matches(x)),inactive=entries.filter(x=>(x.status==='found'||isEntryExpired(x))&&matches(x));
- const card=x=>{const expired=isEntryExpired(x),found=x.status==='found',remaining=Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000));
- return `<article class="listing ${expired||found?'expired':''}"><img src="${x.photo||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60'}" alt="عکس حیوان" onerror="this.src='https://placehold.co/600x400?text=Pet'"><div class="listing-body"><span class="badge ${x.type!=='lost'?'found':''}">${x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت'}</span>${found?'<span class="badge found"> • وضعیت: حیوان پیدا شد</span>':expired?'<span class="badge"> • آگهی منقضی شده</span>':''}<h3>${esc(x.title)}</h3><p>🐾 ${esc(x.species)}${x.features?' • '+esc(x.features):''}</p><p>📍 ${esc(x.location)}</p>${x.date?'<p>🕒 '+esc(x.date)+'</p>':''}<details><summary>جزئیات و تماس</summary><p>${esc(x.desc||'توضیحات ثبت نشده')}</p><p>${x.contactMethod==='message'?'✉️ ترجیح ثبت‌کننده: پیام از داخل سایت':x.contactMethod==='both'?'☎️ '+(x.contact?esc(x.contact):'شماره تماس ثبت نشده')+' • ✉️ پیام از داخل سایت':x.contact?'☎️ '+esc(x.contact):'اطلاعات تماس ثبت نشده'}</p><p style="color:#8a8177">پیام‌رسان داخلی در نسخه آزمایشی هنوز فعال نیست.</p></details><p style="font-size:10px">${found?'پایان آگهی: پیدا شد':expired?'اعتبار آگهی پایان یافته':`${remaining} روز تا پایان اعتبار`}</p><div class="listing-actions">${!expired&&!found?`<button class="mark-found" onclick="markFound(${x.id})">حیوان پیدا شد</button>`:''}${expired||found?`<button class="renew" onclick="renewEntry(${x.id})">تمدید ۳۰روزه</button>`:''}<button class="remove" onclick="removeEntry(${x.id})">حذف آگهی</button>${!expired&&!found?`<button class="renew" onclick="openForm('${x.type}',${x.id})">ویرایش</button><button class="renew" onclick="makePoster(${x.id})">ساخت پوستر</button><button class="renew" onclick="shareEntry(${x.id})">اشتراک‌گذاری</button><button class="renew" onclick="caseFile(${x.id})">پرونده و سرنخ‌ها</button>`:''}</div></div></article>`};
+ let matches=x=>(filter==='all'||x.type===filter)&&(!sp||(sp==='سایر'?!knownSpecies.includes(normalizedSpecies(x)):normalizedSpecies(x)===sp))&&locationMatchesAd(x,provinceId,city,area)&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
+ const now=Date.now(),allEntries=entries.concat(serverEntries);
+ const active=allEntries.filter(x=>x.source==='server'?(x.status!=='found'&&matches(x)):x.status!=='found'&&!isEntryExpired(x)&&matches(x));
+ const inactive=entries.filter(x=>(x.status==='found'||isEntryExpired(x))&&matches(x));
+ const card=function(x){
+  const local=x.source!=='server',expired=local&&isEntryExpired(x),found=x.status==='found';
+  const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):0;
+  const safePhoto=local?x.photo:(/^https?:\/\//i.test(x.photo||'')?x.photo:'');
+  let out='<article class="listing '+(expired||found?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="عکس حیوان" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
+  out+='<span class="badge '+(x.type!=='lost'?'found':'')+'">'+(x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت')+'</span>';
+  if(found)out+='<span class="badge found"> • وضعیت: حیوان پیدا شد</span>';else if(expired)out+='<span class="badge"> • آگهی منقضی شده</span>';
+  out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
+  if(x.date)out+='<p>🕒 '+esc(x.date)+'</p>';
+  out+='<details><summary>جزئیات آگهی</summary><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p></details>';
+  out+='<p style="font-size:10px">'+(local?(found?'پایان آگهی: پیدا شد':expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):'آگهی ثبت‌شده در سامانه ردپا')+'</p><div class="listing-actions">';
+  if(local){
+   if(!expired&&!found)out+='<button class="mark-found" onclick="markFound('+x.id+')">حیوان پیدا شد</button>';
+   if(expired||found)out+='<button class="renew" onclick="renewEntry('+x.id+')">تمدید ۳۰روزه</button>';
+   out+='<button class="remove" onclick="removeEntry('+x.id+')">حذف آگهی</button>';
+   if(!expired&&!found)out+='<button class="renew" onclick="openForm(\''+x.type+'\','+x.id+')">ویرایش</button><button class="renew" onclick="makePoster('+x.id+')">ساخت پوستر</button><button class="renew" onclick="shareEntry('+x.id+')">اشتراک‌گذاری</button><button class="renew" onclick="caseFile('+x.id+')">پرونده و سرنخ‌ها</button>';
+  }else{out+='<button class="renew" onclick="shareServerAd(\''+esc(x.id)+'\')">اشتراک‌گذاری</button><span class="muted-note">مدیریت این آگهی از حساب ثبت‌کننده انجام می‌شود.</span>';}
+  return out+'</div></div></article>';
+ };
  let el=document.getElementById('list');
- el.innerHTML=active.length?active.map(card).join(''):(entries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
+ el.innerHTML=active.length?active.map(card).join(''):(allEntries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
  let old=document.getElementById('inactiveListings');if(!old){old=document.createElement('div');old.id='inactiveListings';old.className='wrap';old.style.marginTop='18px';document.getElementById('listings').appendChild(old)}
- old.innerHTML=inactive.length?`<h3 class="expired-heading">آگهی‌های غیرفعال این دستگاه (فقط برای مدیریت محلی)</h3><div class="list">${inactive.map(card).join('')}</div>`:'';
+ old.innerHTML=inactive.length?'<h3 class="expired-heading">آگهی‌های غیرفعال این دستگاه (فقط برای مدیریت محلی)</h3><div class="list">'+inactive.map(card).join('')+'</div>':'';
+}
+function runSearch(){
+ render();
+ const countEl=document.getElementById('searchResultsCount');
+ const resultCount=document.querySelectorAll('#list .listing').length;
+ if(countEl)countEl.textContent='نتیجه جست‌وجو: '+resultCount+' آگهی پیدا شد.';
+ const target=document.getElementById('listings');
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+}
+const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
+function normalizeServerAd(ad){
+ const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':null;
+ if(!type)return null;
+ return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||''};
+}
+async function loadServerAds(){
+ const status=document.getElementById('serverStatus');
+ try{
+  const response=await fetch(RADPA_API_URL,{method:'GET',headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
+  serverEntries=data.ads.map(normalizeServerAd).filter(Boolean);
+  status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد. گزارش‌های محلی این دستگاه نیز جداگانه نمایش داده می‌شوند.';
+  status.style.background='#eaf6f3';status.style.color='#39736c';
+ }catch(error){
+  console.error('Radpa API request failed:',error);
+  const detail=error&&error.message?String(error.message):'خطای نامشخص';
+  status.textContent='دریافت آگهی‌های آنلاین فعلاً ممکن نشد؛ آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند. (جزئیات فنی: '+detail+')';
+  status.style.background='#fff3e5';status.style.color='#9a5a16';
+ }
+ render();
 }
 function markFound(id){const x=entries.find(x=>x.id===id);if(!x)return;if(confirm('وضعیت این آگهی به «حیوان پیدا شد» تغییر کند و از آگهی‌های فعال خارج شود؟')){x.status='found';x.resolvedAt=Date.now();save();render()}}
 function renewEntry(id){const x=entries.find(x=>x.id===id);if(!x)return;x.status='active';x.resolvedAt=null;x.expiresAt=Date.now()+AD_VALIDITY_MS;save();render();alert('اعتبار آگهی برای ۳۰ روز دیگر تمدید شد.')}
@@ -324,9 +483,10 @@ function addAdoption(){const title=document.getElementById('adoptTitle').value.t
 function renderAdoptions(){const el=document.getElementById('adoptionList');if(!el)return;el.innerHTML=adoptions.length?adoptions.map(a=>`<article class="adopt-card"><span class="badge">آماده واگذاری سرپرستی</span><h4>${esc(a.title)}</h4><p>🐾 ${esc(a.species)} • 📍 ${esc(a.location)}</p><p>${esc(a.details)}</p><p>واگذاری رایگان و مسئولانه؛ بدون درخواست پول.</p></article>`).join(''):'<p class="muted-note">هنوز موردی ثبت نشده است.</p>'}
 
 function caseFile(id){const x=entries.find(e=>e.id===id);if(!x)return;const norm=v=>(v||'').trim().toLowerCase();const candidates=entries.filter(y=>y.id!==x.id&&norm(y.species)===norm(x.species)&&norm(y.location)&&norm(x.location)&&(norm(y.location).includes(norm(x.location))||norm(x.location).includes(norm(y.location)))&&((x.type==='lost'&&['sighted','caring'].includes(y.type))||(y.type==='lost'&&['sighted','caring'].includes(x.type))));const timeline=[`پرونده: ${x.title}`,`ثبت اولیه: ${x.created||'نامشخص'}`,`وضعیت: ${x.status==='found'?'حیوان پیدا شده':isEntryExpired(x)?'منقضی':'فعال'}`,`محل تقریبی: ${x.location}`,`سرنخ‌های احتمالی: ${candidates.length}`, ...candidates.map(y=>`• ${y.type==='sighted'?'مشاهده':y.type==='caring'?'پیداشده/تحت مراقبت':'گمشده'}: ${y.title} — ${y.location}`)];alert(timeline.join('\n')+'\n\nاین تطبیق فقط آزمایشی و بر اساس شباهت نوع حیوان و محدوده متنی است؛ تطبیق هوشمند واقعی پس از اتصال سرور پیاده‌سازی می‌شود.')}
-function shareEntry(id){const x=entries.find(e=>e.id===id);if(!x)return;const msg=`${x.title} | ${x.species} | ${x.location} | اطلاعات بیشتر در ردپا`;if(navigator.share){navigator.share({title:x.title,text:msg}).catch(()=>{})}else if(navigator.clipboard){navigator.clipboard.writeText(msg).then(()=>alert('متن آگهی کپی شد؛ می‌توانی آن را در پیام‌رسان‌ها بفرستی.')).catch(()=>alert(msg))}else alert(msg)}
+function shareEntry(id){const x=entries.find(e=>e.id===id);if(!x)return;alert('این آگهی هنوز فقط روی همین دستگاه ذخیره شده و لینک عمومی ندارد. برای اشتراک‌گذاری با لینک، ابتدا باید آگهی به‌صورت آنلاین ثبت شود.')}
+async function shareServerAd(id){const x=serverEntries.find(e=>String(e.id)===String(id));if(!x)return;const url='https://armanrostami99-pixel.github.io/radepa/ad.html?id='+encodeURIComponent(id);const text=`${x.title} | ${x.species} | ${x.location}\nاطلاعات بیشتر در ردپا:`;try{if(navigator.share){await navigator.share({title:x.title,text,url})}else if(navigator.clipboard){await navigator.clipboard.writeText(text+'\n'+url);alert('متن و لینک آگهی کپی شد.')}else alert(text+'\n'+url)}catch(error){if(error&&error.name!=='AbortError')alert('اشتراک‌گذاری انجام نشد. لینک آگهی: '+url)}}
 function makePoster(id){const x=entries.find(e=>e.id===id);if(!x)return;const w=window.open('','_blank');if(!w){alert('مرورگر اجازه باز کردن پنجره پوستر را نداد.');return}const photo=x.photo?`<img src="${x.photo}" style="width:100%;max-height:300px;object-fit:contain;border-radius:16px">`:'';w.document.write(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>پوستر ردپا</title><body style="font-family:Tahoma,Arial;background:#fff7ed;color:#252525;text-align:center;padding:28px"><main style="max-width:650px;margin:auto;background:white;border-radius:24px;padding:28px;border:3px solid #f47716"><div style="font-size:22px;color:#12a99b;font-weight:bold">🐾 ردپا</div><h1 style="color:#f47716">${esc(x.title)}</h1>${photo}<h2>${esc(x.species)} ${esc(x.features||'')}</h2><p style="font-size:20px">📍 ${esc(x.location)}</p><p>${esc(x.desc||'اگر اطلاعاتی داری، لطفاً به ثبت‌کننده آگهی اطلاع بده.')}</p><p style="font-weight:bold">لطفاً این پوستر را به اشتراک بگذارید</p><p>ردپا؛ راهی برای پیدا کردن و پیدا شدن</p><small>درخواست یا تبادل پول برای تحویل حیوان ممنوع است.</small></main><p><button onclick="window.print()" style="padding:12px 24px;font-size:18px">چاپ / ذخیره PDF</button></p></body></html>`);w.document.close()}
-render();renderAdoptions();
+initProvinceFilter();updateCitySuggestions();render();renderAdoptions();loadServerAds();loadIranCities();
 </script>
 </body>
 </html>
