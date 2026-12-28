@@ -117,10 +117,11 @@ function getRequestCookie(req, name) {
   return null;
 }
 
-function createAdminSession(username) {
+function createAdminSession(username, sessionVersion) {
   const now = Date.now();
   const payload = Buffer.from(JSON.stringify({
     username,
+    sessionVersion,
     iat: now,
     exp: now + ADMIN_SESSION_TTL_MS
   })).toString("base64url");
@@ -183,7 +184,7 @@ async function requireAdmin(req, res, next) {
     const admin = await prisma.adminCredential.findUnique({
       where: { username: session.username }
     });
-    if (!admin || session.iat < admin.updatedAt.getTime() - 1000) {
+    if (!admin || session.sessionVersion !== admin.sessionVersion) {
       return res.status(401).json({ status: "error", message: "Admin session is no longer valid" });
     }
 
@@ -213,7 +214,8 @@ async function deleteCloudinaryAdImage(imageUrl) {
     if (publicParts[0] && /^v[0-9]+$/.test(publicParts[0])) publicParts.shift();
     if (!publicParts.length) return;
     const last = publicParts.length - 1;
-    publicParts[last] = publicParts[last].replace(/\\.[^.]+$/, "");
+    const extensionIndex = publicParts[last].lastIndexOf(".");
+    if (extensionIndex > 0) publicParts[last] = publicParts[last].slice(0, extensionIndex);
     const publicId = publicParts.join("/");
     if (!publicId.startsWith("radepa/ads/")) return;
     await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
@@ -1049,7 +1051,7 @@ app.post("/api/admin/login", adminLoginRateLimit, async (req, res) => {
     if (!admin || !verifyAdminPassword(password, admin.passwordHash)) {
       return res.status(401).json({ status: "error", message: "Username or password is incorrect" });
     }
-    setAdminCookie(res, createAdminSession(admin.username));
+    setAdminCookie(res, createAdminSession(admin.username, admin.sessionVersion));
     res.json({ status: "success", username: admin.username });
   } catch (error) {
     console.error("Admin login error:", error);
@@ -1080,7 +1082,10 @@ app.post("/api/admin/password", requireAdmin, async (req, res) => {
     await prisma.$transaction(async (tx) => {
       await tx.adminCredential.update({
         where: { id: req.admin.id },
-        data: { passwordHash: hashAdminPassword(newPassword) }
+        data: {
+          passwordHash: hashAdminPassword(newPassword),
+          sessionVersion: { increment: 1 }
+        }
       });
       await tx.adminAction.create({
         data: {
@@ -1109,12 +1114,16 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
         !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
       return res.status(400).json({ status: "error", message: "Invalid admin ad filters" });
     }
+    const skip = (page - 1) * limit;
+    if (!Number.isSafeInteger(skip)) {
+      return res.status(400).json({ status: "error", message: "Page number is too large" });
+    }
     const where = status === "ALL" ? {} : { status };
     const [ads, total] = await Promise.all([
       prisma.ad.findMany({
         where,
         orderBy: { createdAt: "desc" },
-        skip: (page - 1) * limit,
+        skip,
         take: limit,
         select: {
           id: true, adType: true, status: true, animalCategory: true,
@@ -1215,8 +1224,11 @@ async function startServer() {
     await prisma.$executeRawUnsafe('ALTER TABLE "Ad" ADD COLUMN IF NOT EXISTS "ownerTokenHash" TEXT');
     await prisma.$executeRawUnsafe('UPDATE "Ad" SET "expiresAt" = "createdAt" + INTERVAL \'30 days\' WHERE "expiresAt" IS NULL');
     await prisma.$executeRawUnsafe('ALTER TYPE "AdStatus" ADD VALUE IF NOT EXISTS \'BLOCKED\'');
-    await prisma.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS "AdminCredential" ("id" TEXT NOT NULL, "username" TEXT NOT NULL, "passwordHash" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "AdminCredential_pkey" PRIMARY KEY ("id"))');
+    await prisma.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS "AdminCredential" ("id" TEXT NOT NULL, "username" TEXT NOT NULL, "passwordHash" TEXT NOT NULL, "isPrimary" BOOLEAN NOT NULL DEFAULT TRUE, "sessionVersion" INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "AdminCredential_pkey" PRIMARY KEY ("id"))');
+    await prisma.$executeRawUnsafe('ALTER TABLE "AdminCredential" ADD COLUMN IF NOT EXISTS "isPrimary" BOOLEAN NOT NULL DEFAULT TRUE');
+    await prisma.$executeRawUnsafe('ALTER TABLE "AdminCredential" ADD COLUMN IF NOT EXISTS "sessionVersion" INTEGER NOT NULL DEFAULT 0');
     await prisma.$executeRawUnsafe('CREATE UNIQUE INDEX IF NOT EXISTS "AdminCredential_username_key" ON "AdminCredential"("username")');
+    await prisma.$executeRawUnsafe('CREATE UNIQUE INDEX IF NOT EXISTS "AdminCredential_isPrimary_key" ON "AdminCredential"("isPrimary")');
     await prisma.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS "AdminAction" ("id" TEXT NOT NULL, "adminUsername" TEXT NOT NULL, "adId" TEXT, "action" TEXT NOT NULL, "reason" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "AdminAction_pkey" PRIMARY KEY ("id"))');
     await prisma.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS "AdminAction_adId_createdAt_idx" ON "AdminAction"("adId", "createdAt")');
     await prisma.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS "AdminAction_createdAt_idx" ON "AdminAction"("createdAt")');
