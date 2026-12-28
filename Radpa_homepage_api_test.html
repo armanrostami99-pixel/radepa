@@ -185,7 +185,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
      <button class="filter" onclick="setFilter('sighted',this)">مشاهده‌شده</button>
      <button class="filter" onclick="setFilter('caring',this)">پیداشده و تحت مراقبت</button>
     </div>
-    <button class="search-submit" type="button" onclick="render()">جست‌وجو</button>
+    <button class="search-submit" type="button" onclick="runSearch()">جست‌وجو</button>
    </div>
  </div>
 </section>
@@ -200,6 +200,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  <section class="listing-section" id="listings">
   <div class="wrap panel">
    <div class="section-head"><div><h2>آگهی‌های ردپا</h2><p>آگهی‌های ثبت‌شده را جست‌وجو و بررسی کن.</p></div></div>
+   <p id="searchResultsCount" class="muted-note" aria-live="polite" style="margin:10px 0 14px">برای دیدن نتیجه‌ها، جست‌وجو را بزن.</p>
    <p id="serverStatus" role="status" style="margin:10px 0 16px;padding:10px 13px;border-radius:11px;background:#f5f1eb;color:#756e66;font-size:12px">در حال دریافت آگهی‌های ثبت‌شده در ردپا…</p>
    <div id="list" class="list"></div>
   </div>
@@ -347,6 +348,14 @@ function render(){
  el.innerHTML=active.length?active.map(card).join(''):(allEntries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
  let old=document.getElementById('inactiveListings');if(!old){old=document.createElement('div');old.id='inactiveListings';old.className='wrap';old.style.marginTop='18px';document.getElementById('listings').appendChild(old)}
  old.innerHTML=inactive.length?'<h3 class="expired-heading">آگهی‌های غیرفعال این دستگاه (فقط برای مدیریت محلی)</h3><div class="list">'+inactive.map(card).join('')+'</div>':'';
+}
+function runSearch(){
+ render();
+ const countEl=document.getElementById('searchResultsCount');
+ const resultCount=document.querySelectorAll('#list .listing').length;
+ if(countEl)countEl.textContent='نتیجه جست‌وجو: '+resultCount+' آگهی پیدا شد.';
+ const target=document.getElementById('listings');
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
 const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
 function normalizeServerAd(ad){
