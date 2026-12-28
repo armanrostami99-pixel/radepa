@@ -207,6 +207,9 @@ function validAdminReason(value) {
 async function deleteCloudinaryAdImage(imageUrl) {
   if (typeof imageUrl !== "string" || !imageUrl) return;
   try {
+    // An image URL may be referenced by another ad; never delete shared media.
+    const remainingReferences = await prisma.ad.count({ where: { imageUrl } });
+    if (remainingReferences > 0) return;
     const parsed = new URL(imageUrl);
     if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") return;
     const parts = parsed.pathname.split("/").filter(Boolean);
