@@ -203,7 +203,7 @@ app.post("/api/ads", async (req, res) => {
     }
 
 
-    if (!["LOST", "FOUND"].includes(adType)) {
+    if (!["LOST", "FOUND", "SIGHTED"].includes(adType)) {
       return res.status(400).json({
         status: "error",
         message: "Invalid ad type"
@@ -363,7 +363,7 @@ app.get("/api/ads", async (req, res) => {
     if (
       adType !== undefined &&
       (typeof adType !== "string" ||
-        !["LOST", "FOUND"].includes(adType))
+        !["LOST", "FOUND", "SIGHTED"].includes(adType))
     ) {
       return res.status(400).json({
         status: "error",
@@ -582,9 +582,18 @@ app.get("/api/ads/:id", async (req, res) => {
   }
 });
 
-// راه‌اندازی سرور
-const PORT = process.env.PORT || 3000;
+// همگام‌سازی enum دیتابیس پیش از شروع سرویس؛ مقدار جدید بدون حذف داده‌های قبلی اضافه می‌شود.
+async function startServer() {
+  try {
+    await prisma.$executeRawUnsafe('ALTER TYPE "AdType" ADD VALUE IF NOT EXISTS \'SIGHTED\'');
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => {
+      console.log(`Radpa server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Database schema preparation failed:", error);
+    process.exit(1);
+  }
+}
 
-app.listen(PORT, () => {
-  console.log(`Radpa server running on port ${PORT}`);
-});
+startServer();
