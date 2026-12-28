@@ -230,9 +230,15 @@ app.post("/api/ads", async (req, res) => {
       });
     }
 
+    const cleanDescription =
+      typeof description === "string" ? description.trim() : "";
+    const cleanAnimalName =
+      typeof animalName === "string" ? animalName.trim() : "";
+
     if (
       animalType.trim().length > 100 ||
-      description.trim().length > 3000 ||
+      cleanDescription.length > 3000 ||
+      cleanAnimalName.length > 100 ||
       location.trim().length > 300 ||
       posterName.trim().length > 100
     ) {
@@ -247,6 +253,13 @@ app.post("/api/ads", async (req, res) => {
 
     const cleanTelegram =
       typeof telegram === "string" ? telegram.trim() : "";
+
+    if (cleanPhone.length > 40 || cleanTelegram.length > 64) {
+      return res.status(400).json({
+        status: "error",
+        message: "Contact details are too long"
+      });
+    }
 
     if (
       (contactMethod === "PHONE" && !cleanPhone) ||
@@ -295,11 +308,8 @@ app.post("/api/ads", async (req, res) => {
         adType,
         animalCategory,
         animalType: animalType.trim(),
-        animalName:
-          typeof animalName === "string" && animalName.trim()
-            ? animalName.trim()
-            : null,
-        description: description.trim() || "توضیحی ثبت نشده است",
+        animalName: cleanAnimalName || null,
+        description: cleanDescription || "توضیحی ثبت نشده است",
         imageUrl: cleanImageUrl,
         location: location.trim(),
         latitude: latitude ?? null,
@@ -559,6 +569,10 @@ app.patch("/api/ads/:id", async (req, res) => {
         (contactMethod === "TELEGRAM" && !cleanTelegram) ||
         (contactMethod === "BOTH" && (!cleanPhone || !cleanTelegram))) {
       return res.status(400).json({ status: "error", message: "Contact details do not match contact method" });
+    }
+    if (cleanPhone.length > 40 || cleanTelegram.length > 64 ||
+        (typeof animalName === "string" && animalName.trim().length > 100)) {
+      return res.status(400).json({ status: "error", message: "One or more fields are too long" });
     }
     const parsedSeenAt = seenAt ? new Date(seenAt) : null;
     if (parsedSeenAt && Number.isNaN(parsedSeenAt.getTime())) {
