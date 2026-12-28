@@ -12,6 +12,7 @@ datasource db {
 enum AdType {
   LOST
   FOUND
+  SIGHTED
 }
 
 // وضعیت آگهی
