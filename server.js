@@ -1251,7 +1251,8 @@ app.post("/api/admin/ads/:id/restore", requireAdmin, async (req, res) => {
     if (!ad) return res.status(404).json({ status: "error", message: "آگهی پیدا نشد." });
     if (ad.status !== "BLOCKED") return res.status(409).json({ status: "error", message: "این آگهی مسدود نیست." });
     await prisma.$transaction(async (tx) => {
-      await tx.ad.update({ where: { id: ad.id }, data: { status: "ACTIVE" } });
+      const restoredStatus = ad.expiresAt && ad.expiresAt <= new Date() ? "EXPIRED" : "ACTIVE";
+      await tx.ad.update({ where: { id: ad.id }, data: { status: restoredStatus } });
       await tx.adminAction.create({
         data: { adminUsername: req.admin.username, adId: ad.id, action: "RESTORE", reason }
       });
