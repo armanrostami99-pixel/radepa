@@ -38,9 +38,10 @@ jobs:
           node <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('admin.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
-          if (!scripts.length) throw new Error('No admin script found');
-          for (const script of scripts) new Function(script[1]);
+          const start = html.indexOf('<script>');
+          const end = html.lastIndexOf('</script>');
+          if (start < 0 || end <= start) throw new Error('No admin script found');
+          new Function(html.slice(start + 8, end));
           console.log('Admin page scripts parsed successfully');
           NODE
       - name: Run npm audit
