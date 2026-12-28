@@ -234,6 +234,9 @@ app.get("/", (req, res) => {
 app.get("/admin", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("X-Robots-Tag", "noindex, nofollow");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Referrer-Policy", "no-referrer");
   res.sendFile(path.join(__dirname, "admin.html"));
 });
 
@@ -753,6 +756,9 @@ app.patch("/api/ads/:id", async (req, res) => {
   try {
     const ad = await findOwnedAd(req, res);
     if (!ad) return;
+    if (ad.status === "BLOCKED") {
+      return res.status(403).json({ status: "error", message: "This ad is blocked by moderation" });
+    }
     const {
       adType, animalCategory, animalType, animalName, description,
       imageUrl, location, seenAt, contactMethod, phone, telegram
