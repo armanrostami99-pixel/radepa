@@ -2,6 +2,8 @@
 const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
+const cloudinary = require("cloudinary").v2;
+const multer = require("multer");
 require("dotenv").config();
 
 const app = express();
@@ -9,6 +11,24 @@ const prisma = new PrismaClient();
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, callback) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return callback(new Error("Only JPG, PNG, and WebP images are allowed"));
+    }
+    callback(null, true);
+  }
+});
 
 // صفحه اصلی سرور
 app.get("/", (req, res) => {
@@ -54,6 +74,65 @@ app.get("/api/db-check", async (req, res) => {
   }
 });
 
+// آپلود عکس آگهی در Cloudinary
+app.post("/api/uploads/image", (req, res) => {
+  imageUpload.single("photo")(req, res, async (uploadError) => {
+    if (uploadError) {
+      const message = uploadError.code === "LIMIT_FILE_SIZE"
+        ? "Image must be 5 MB or smaller"
+        : uploadError.message;
+      return res.status(400).json({ status: "error", message });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        status: "error",
+        message: "An image file is required"
+      });
+    }
+
+    if (
+      !process.env.CLOUDINARY_CLOUD_NAME ||
+      !process.env.CLOUDINARY_API_KEY ||
+      !process.env.CLOUDINARY_API_SECRET
+    ) {
+      return res.status(503).json({
+        status: "error",
+        message: "Image storage is not configured"
+      });
+    }
+
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: "radepa/ads",
+            resource_type: "image",
+            allowed_formats: ["jpg", "jpeg", "png", "webp"]
+          },
+          (error, uploaded) => {
+            if (error) return reject(error);
+            resolve(uploaded);
+          }
+        );
+        stream.end(req.file.buffer);
+      });
+
+      return res.status(201).json({
+        status: "success",
+        imageUrl: result.secure_url,
+        publicId: result.public_id
+      });
+    } catch (error) {
+      console.error("Cloudinary upload error:", error);
+      return res.status(502).json({
+        status: "error",
+        message: "Could not upload image"
+      });
+    }
+  });
+});
+
 // ثبت آگهی جدید
 app.post("/api/ads", async (req, res) => {
   try {
@@ -78,7 +157,6 @@ app.post("/api/ads", async (req, res) => {
       adType,
       animalCategory,
       animalType,
-      description,
       location,
       posterName,
       contactMethod
@@ -92,6 +170,38 @@ app.post("/api/ads", async (req, res) => {
         });
       }
     }
+    const cleanImageUrl =
+      typeof imageUrl === "string" ? imageUrl.trim() : "";
+
+    if (!cleanImageUrl) {
+      return res.status(400).json({
+        status: "error",
+        message: "A photo is required"
+      });
+    }
+
+    let parsedImageUrl;
+    try {
+      parsedImageUrl = new URL(cleanImageUrl);
+    } catch {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid image URL"
+      });
+    }
+
+    if (
+      parsedImageUrl.protocol !== "https:" ||
+      parsedImageUrl.hostname !== "res.cloudinary.com" ||
+      !parsedImageUrl.pathname.includes("/image/upload/") ||
+      !parsedImageUrl.pathname.includes("/radepa/ads/")
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Image must be uploaded to Radpa Cloudinary storage"
+      });
+    }
+
 
     if (!["LOST", "FOUND"].includes(adType)) {
       return res.status(400).json({
@@ -183,11 +293,8 @@ app.post("/api/ads", async (req, res) => {
           typeof animalName === "string" && animalName.trim()
             ? animalName.trim()
             : null,
-        description: description.trim(),
-        imageUrl:
-          typeof imageUrl === "string" && imageUrl.trim()
-            ? imageUrl.trim()
-            : null,
+        description: description.trim() || "توضیحی ثبت نشده است",
+        imageUrl: cleanImageUrl,
         location: location.trim(),
         latitude: latitude ?? null,
         longitude: longitude ?? null,
