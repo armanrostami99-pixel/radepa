@@ -254,8 +254,8 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   <label>شناسه تلگرام</label><input id="telegram" placeholder="مثلاً @username">
   <div class="notice">روش‌های این فرم با قابلیت‌های فعلی سرور ردپا هماهنگ شده‌اند. اطلاعات تماس فقط برای روش انتخاب‌شده استفاده می‌شوند؛ پیام‌رسان داخلی سایت هنوز فعال نیست.</div>
   <label>توضیحات</label><textarea id="desc" rows="3" placeholder="جزئیات بیشتر…"></textarea>
-  <label>عکس حیوان</label><input id="photo" type="file" accept="image/*">
-  <div class="notice">در نسخه آزمایشی، آگهی فقط روی همین دستگاه ذخیره می‌شود. شماره تماس فقط در صورت انتخاب روش تماس تلفنی در جزئیات آگهی نمایش داده می‌شود. محل تقریبی مثل شهر یا محله کافی است؛ نشانی منزل و اطلاعات بانکی را وارد نکن. ثبت محدوده زندگی برای هشدارهای محله‌ای اختیاری است.</div>
+  <label>عکس حیوان <span style="color:#d95e08">*</span></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
+  <div class="notice">برای ثبت آگهی آنلاین، عکس الزامی است. عکس پس از فشرده‌سازی در فضای امن ردپا بارگذاری می‌شود؛ فرمت‌های JPG، PNG و WebP پذیرفته می‌شوند. حداکثر حجم فایل ارسالی به سرور ۵ مگابایت است. محل تقریبی مثل شهر یا محله کافی است؛ نشانی منزل و اطلاعات بانکی را وارد نکن.</div>
   <label class="policy-check"><input id="policyAgree" type="checkbox" required><span>تأیید می‌کنم که ردپا فقط برای کمک به پیدا کردن حیوانات است و در آن خریدوفروش یا درخواست و تبادل پول برای تحویل حیوان مجاز نیست.</span></label>
   <button class="btn btn-orange" style="width:100%;margin-top:14px" type="submit">ثبت آگهی</button>
  </form>
@@ -281,15 +281,103 @@ async function compressPhoto(file){
  const scale=Math.min(1,1600/Math.max(width,height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);if(bitmap)bitmap.close?.();
  let quality=.84,blob;do{blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(!blob)throw new Error('encode-failed');if(blob.size<=850*1024)break;quality-=.08}while(quality>=.44);if(blob.size>900*1024)throw new Error('still-too-large');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('read-failed'));reader.readAsDataURL(blob)})
 }
+async function uploadAdPhoto(file){
+ if(!file)throw new Error('photo-required');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('photo-type');
+ if(file.size>15*1024*1024)throw new Error('photo-too-large');
+ const compressedData=await compressPhoto(file);
+ const photoBlob=await (await fetch(compressedData)).blob();
+ const formData=new FormData();
+ formData.append('photo',photoBlob,'radpa-ad.jpg');
+ const response=await fetch('https://radpa-server.onrender.com/api/uploads/image',{method:'POST',body:formData});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.status!=='success'||!result.imageUrl)throw new Error(result.message||'upload-failed');
+ return result.imageUrl;
+}
+function jalaliDateToISO(){
+ const key=document.getElementById('date').dataset.jalali||'';
+ if(!key)return null;
+ const parts=key.split('/').map(Number);
+ if(parts.length!==3||parts.some(n=>!Number.isInteger(n)))throw new Error('date-invalid');
+ const [year,month,day]=parts;
+ if(month<1||month>12||day<1||day>(month<=6?31:month<=11?30:30))throw new Error('date-invalid');
+ const date=gregorianForJalaliFirstDay(year,month);
+ date.setUTCDate(date.getUTCDate()+day-1);
+ return date.toISOString();
+}
+function animalCategoryFromText(value){
+ const text=String(value||'').trim().toLowerCase();
+ if(text.includes('سگ')||text.includes('dog'))return 'DOG';
+ if(text.includes('گربه')||text.includes('cat'))return 'CAT';
+ if(text.includes('پرنده')||text.includes('طوط')||text.includes('مرغ')||text.includes('bird'))return 'BIRD';
+ return 'OTHER';
+}
 async function submitForm(e){
- e.preventDefault();const file=document.getElementById('photo').files[0],button=document.querySelector('#form button[type="submit"]');button.disabled=true;button.textContent='در حال آماده‌سازی عکس…';
+ e.preventDefault();
+ const file=document.getElementById('photo').files[0];
+ const button=document.querySelector('#form button[type="submit"]');
+ button.disabled=true;button.textContent='در حال ارسال آگهی…';
  try{
-  const method=document.getElementById('contactMethod').value,phone=document.getElementById('phone').value.trim(),telegram=document.getElementById('telegram').value.trim();
-  if((method==='PHONE'&&!phone)||(method==='TELEGRAM'&&!telegram)||(method==='BOTH'&&(!phone||!telegram))){alert('اطلاعات تماس را مطابق روش انتخاب‌شده کامل کن.');return}
-  if(file&&file.size>15*1024*1024){alert('حجم عکس اولیه بیشتر از ۱۵ مگابایت است. لطفاً عکس کوچک‌تری انتخاب کن.');return}
-  let photo='';if(file){if(!file.type.startsWith('image/'))throw new Error('not-image');photo=await compressPhoto(file)}
-  const now=Date.now(),previous=editingId?entries.find(x=>x.id===editingId):null;const entry={...(previous||{}),id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type:document.getElementById('type').value,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,phone:document.getElementById('phone').value.trim(),telegram:document.getElementById('telegram').value.trim(),contactMethod:document.getElementById('contactMethod').value,desc:document.getElementById('desc').value,photo:photo||((previous&&previous.photo)||''),created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=entry}else entries.unshift(entry);if(!save()){if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=previous}else entries.shift();return}render();closeForm();editingId=null;alert(previous?'ویرایش آگهی روی همین دستگاه ذخیره شد.':'آگهی روی همین دستگاه ثبت شد.');
- }catch(err){alert(err.message==='still-too-large'?'حجم عکس حتی پس از فشرده‌سازی هم زیاد است. لطفاً عکس دیگری انتخاب کن.':'عکس باز یا فشرده نشد. لطفاً یک عکس معمولی با فرمت JPG یا PNG امتحان کن.')}finally{button.disabled=false;button.textContent='ثبت آگهی'}
+  const method=document.getElementById('contactMethod').value;
+  const phone=document.getElementById('phone').value.trim();
+  const telegram=document.getElementById('telegram').value.trim();
+  if((method==='PHONE'&&!phone)||(method==='TELEGRAM'&&!telegram)||(method==='BOTH'&&(!phone||!telegram))){
+   alert('اطلاعات تماس را مطابق روش انتخاب‌شده کامل کن.');return;
+  }
+  const type=document.getElementById('type').value;
+  const previous=editingId?entries.find(x=>x.id===editingId):null;
+  if(type==='sighted'||previous){
+   let photo='';
+   if(file){if(!file.type.startsWith('image/'))throw new Error('photo-type');photo=await compressPhoto(file)}
+   else if(previous)photo=previous.photo||'';
+   if(!photo)throw new Error('photo-required');
+   const now=Date.now();
+   const entry={...(previous||{}),id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,phone,telegram,contactMethod:method,desc:document.getElementById('desc').value,photo,created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};
+   if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=entry}else entries.unshift(entry);
+   if(!save())return;
+   render();closeForm();editingId=null;
+   alert(type==='sighted'?'گزارش مشاهده روی همین دستگاه ذخیره شد؛ اتصال آنلاین این نوع گزارش هنوز آماده نیست.':'ویرایش آگهی محلی ذخیره شد.');
+   return;
+  }
+  if(!file)throw new Error('photo-required');
+  const dateISO=jalaliDateToISO();
+  const imageUrl=await uploadAdPhoto(file);
+  button.textContent='در حال ثبت آگهی…';
+  const species=document.getElementById('species').value.trim();
+  const features=document.getElementById('features').value.trim();
+  const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\n\n');
+  const payload={
+   adType:type==='lost'?'LOST':'FOUND',
+   animalCategory:animalCategoryFromText(species),
+   animalType:species,
+   animalName:document.getElementById('title').value.trim(),
+   description,
+   imageUrl,
+   location:document.getElementById('location').value.trim(),
+   seenAt:dateISO,
+   posterName:'کاربر ردپا',
+   contactMethod:method,
+   phone,
+   telegram
+  };
+  const response=await fetch('https://radpa-server.onrender.com/api/ads',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.status!=='success')throw new Error(result.message||'ad-create-failed');
+  await loadServerAds();
+  closeForm();editingId=null;
+  alert('آگهی با موفقیت در ردپا ثبت شد و برای همه کاربران قابل مشاهده است.');
+ }catch(err){
+  const messages={
+   'photo-required':'انتخاب عکس حیوان الزامی است.',
+   'photo-type':'فقط عکس‌های JPG، PNG و WebP پذیرفته می‌شوند.',
+   'photo-too-large':'حجم عکس اولیه بیشتر از ۱۵ مگابایت است؛ لطفاً عکس کوچک‌تری انتخاب کن.',
+   'still-too-large':'حجم عکس پس از فشرده‌سازی مناسب نشد؛ لطفاً عکس دیگری انتخاب کن.',
+   'date-invalid':'تاریخ انتخاب‌شده معتبر نیست؛ دوباره از تقویم انتخاب کن.'
+  };
+  alert(messages[err.message]||('ثبت آگهی انجام نشد: '+err.message));
+ }finally{
+  button.disabled=false;button.textContent='ثبت آگهی';
+ }
 }
 
 const jalaliMonthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
@@ -375,7 +463,7 @@ async function loadServerAds(){
   const data=await response.json();
   if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
   serverEntries=data.ads.map(normalizeServerAd).filter(Boolean);
-  status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد. آگهی‌های همین دستگاه نیز جداگانه نمایش داده می‌شوند.';
+  status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد. گزارش‌های محلی این دستگاه نیز جداگانه نمایش داده می‌شوند.';
   status.style.background='#eaf6f3';status.style.color='#39736c';
  }catch(error){
   console.error('Radpa API request failed:',error);
