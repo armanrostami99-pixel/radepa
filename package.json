@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "postinstall": "prisma generate",
     "dev": "node server.js"
   },
   "dependencies": {
