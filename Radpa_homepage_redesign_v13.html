@@ -223,7 +223,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   <div class="info-box"><h3>داستان‌های بازگشت به خانه</h3><p>اینجا فقط تجربه‌های واقعی و تأییدشده کاربران منتشر می‌شود؛ تا زمانی که داستانی با اجازه صاحب حیوان ثبت نشده، آمار یا نمونه ساختگی نمایش نمی‌دهیم.</p></div>
  </section>
 </main>
-<footer><div class="wrap footer-inner"><a class="brand" href="#"><span class="brand-mark">🐾</span> ردپا</a><p>نسخه آزمایشی ردپا • اطلاعات این نسخه فقط در همین مرورگر ذخیره می‌شود.</p><p class="policy-footer">هدف ردپا فقط کمک به پیدا کردن حیوانات گمشده و پیوند دوباره آن‌ها با صاحبانشان است. خریدوفروش حیوان و هرگونه درخواست یا تبادل پول در قبال تحویل حیوان ممنوع است. ردپا بستری برای پرداخت یا دریافت وجه نیست.</p></div></footer>
+<footer><div class="wrap footer-inner"><a class="brand" href="#"><span class="brand-mark">🐾</span> ردپا</a><p>ردپا؛ آگهی‌های آنلاین برای همه کاربران قابل مشاهده‌اند. برخی امکانات مدیریتی ممکن است روی همین دستگاه ذخیره شوند.</p><p class="policy-footer">هدف ردپا فقط کمک به پیدا کردن حیوانات گمشده و پیوند دوباره آن‌ها با صاحبانشان است. خریدوفروش حیوان و هرگونه درخواست یا تبادل پول در قبال تحویل حیوان ممنوع است. ردپا بستری برای پرداخت یا دریافت وجه نیست.</p></div></footer>
 <div class="modal" id="modal"><div class="modalbox">
  <div class="modal-head"><h2 id="formtitle">ثبت آگهی</h2><button class="close" onclick="closeForm()">✕ بستن</button></div>
  <form id="form" onsubmit="submitForm(event)">
@@ -326,7 +326,7 @@ async function submitForm(e){
   }
   const type=document.getElementById('type').value;
   const previous=editingId?entries.find(x=>x.id===editingId):null;
-  if(type==='sighted'||previous){
+  if(previous){
    let photo='';
    if(file){if(!file.type.startsWith('image/'))throw new Error('photo-type');photo=await compressPhoto(file)}
    else if(previous)photo=previous.photo||'';
@@ -347,7 +347,7 @@ async function submitForm(e){
   const features=document.getElementById('features').value.trim();
   const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\n\n');
   const payload={
-   adType:type==='lost'?'LOST':'FOUND',
+   adType:type==='lost'?'LOST':type==='sighted'?'SIGHTED':'FOUND',
    animalCategory:animalCategoryFromText(species),
    animalType:species,
    animalName:document.getElementById('title').value.trim(),
@@ -365,7 +365,7 @@ async function submitForm(e){
   if(!response.ok||result.status!=='success')throw new Error(result.message||'ad-create-failed');
   await loadServerAds();
   closeForm();editingId=null;
-  alert('آگهی با موفقیت در ردپا ثبت شد و برای همه کاربران قابل مشاهده است.');
+  alert(type==='sighted'?'گزارش مشاهده با موفقیت ثبت شد و برای همه کاربران قابل مشاهده است.':'آگهی با موفقیت در ردپا ثبت شد و برای همه کاربران قابل مشاهده است.');
  }catch(err){
   const messages={
    'photo-required':'انتخاب عکس حیوان الزامی است.',
@@ -451,7 +451,7 @@ function runSearch(){
 }
 const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
 function normalizeServerAd(ad){
- const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':null;
+ const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
  return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||''};
 }
