@@ -302,7 +302,8 @@ app.post("/api/ads", async (req, res) => {
         posterName: posterName.trim(),
         contactMethod,
         phone: cleanPhone || null,
-        telegram: cleanTelegram || null
+        telegram: cleanTelegram || null,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       },
       select: {
         id: true,
@@ -315,7 +316,8 @@ app.post("/api/ads", async (req, res) => {
         imageUrl: true,
         location: true,
         seenAt: true,
-        createdAt: true
+        createdAt: true,
+        expiresAt: true
       }
     });
 
@@ -586,6 +588,7 @@ app.get("/api/ads/:id", async (req, res) => {
 async function startServer() {
   try {
     await prisma.$executeRawUnsafe('ALTER TYPE "AdType" ADD VALUE IF NOT EXISTS \'SIGHTED\'');
+    await prisma.$executeRawUnsafe('UPDATE "Ad" SET "expiresAt" = "createdAt" + INTERVAL \'30 days\' WHERE "expiresAt" IS NULL');
     const PORT = process.env.PORT || 3000;
     app.listen(PORT, () => {
       console.log(`Radpa server running on port ${PORT}`);
