@@ -80,6 +80,7 @@ model Ad {
   phone          String?
   telegram       String?
 
+  ownerTokenHash String?
   ownerId        String?
   owner          User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
 
