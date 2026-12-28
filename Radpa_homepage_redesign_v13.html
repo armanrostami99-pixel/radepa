@@ -506,6 +506,10 @@ async function loadServerAds(loadMore=false){
   const categoryMap={'سگ':'DOG','گربه':'CAT','پرنده':'BIRD','سایر':'OTHER'};
   const adTypeMap={lost:'LOST',sighted:'SIGHTED',caring:'FOUND'};
   if(searchText)params.set('search',searchText);
+  const cityText=document.getElementById('cityFilter').value.trim().slice(0,100);
+  const areaText=document.getElementById('neighborhoodFilter').value.trim().slice(0,100);
+  if(cityText)params.set('city',cityText);
+  if(areaText)params.set('area',areaText);
   if(categoryMap[speciesFilter])params.set('animalCategory',categoryMap[speciesFilter]);
   if(adTypeMap[filter])params.set('adType',adTypeMap[filter]);
   const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',headers:{'Accept':'application/json'}});
