@@ -305,8 +305,11 @@ function jalaliDateToISO(){
  const parts=key.split('/').map(Number);
  if(parts.length!==3||parts.some(n=>!Number.isInteger(n)))throw new Error('date-invalid');
  const [year,month,day]=parts;
- if(month<1||month>12||day<1||day>(month<=6?31:month<=11?30:30))throw new Error('date-invalid');
- const date=gregorianForJalaliFirstDay(year,month);
+ if(month<1||month>12||day<1)throw new Error('date-invalid');
+ const firstDay=gregorianForJalaliFirstDay(year,month);
+ const maxDay=month<=6?31:month<=11?30:Math.round((gregorianForJalaliFirstDay(year+1,1)-firstDay)/86400000);
+ if(day>maxDay)throw new Error('date-invalid');
+ const date=firstDay;
  date.setUTCDate(date.getUTCDate()+day-1);
  return date.toISOString();
 }
