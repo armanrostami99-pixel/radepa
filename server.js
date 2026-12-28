@@ -10,8 +10,48 @@ require("dotenv").config();
 const app = express();
 const prisma = new PrismaClient();
 
+app.set("trust proxy", 1);
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
+
+// محدودسازی درخواست‌های پرهزینه برای جلوگیری از سوءاستفاده
+const rateLimitBuckets = new Map();
+
+function createRateLimiter(windowMs, maxRequests) {
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || "unknown";
+    let bucket = rateLimitBuckets.get(key);
+
+    if (!bucket || now - bucket.startedAt >= windowMs) {
+      bucket = { startedAt: now, count: 0 };
+      rateLimitBuckets.set(key, bucket);
+    }
+
+    if (bucket.count >= maxRequests) {
+      const retryAfter = Math.max(1, Math.ceil((windowMs - (now - bucket.startedAt)) / 1000));
+      res.set("Retry-After", String(retryAfter));
+      return res.status(429).json({
+        status: "error",
+        message: "تعداد درخواست‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید."
+      });
+    }
+
+    bucket.count += 1;
+
+    // پاک‌سازی دوره‌ای داده‌های منقضی برای جلوگیری از رشد نامحدود حافظه
+    if (rateLimitBuckets.size > 5000) {
+      for (const [bucketKey, value] of rateLimitBuckets) {
+        if (now - value.startedAt >= windowMs) rateLimitBuckets.delete(bucketKey);
+      }
+    }
+
+    next();
+  };
+}
+
+const uploadRateLimit = createRateLimiter(60 * 60 * 1000, 15);
+const createAdRateLimit = createRateLimiter(60 * 60 * 1000, 5);
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -76,7 +116,7 @@ app.get("/api/db-check", async (req, res) => {
 });
 
 // آپلود عکس آگهی در Cloudinary
-app.post("/api/uploads/image", (req, res) => {
+app.post("/api/uploads/image", uploadRateLimit, (req, res) => {
   imageUpload.single("photo")(req, res, async (uploadError) => {
     if (uploadError) {
       const message = uploadError.code === "LIMIT_FILE_SIZE"
@@ -135,7 +175,7 @@ app.post("/api/uploads/image", (req, res) => {
 });
 
 // ثبت آگهی جدید
-app.post("/api/ads", async (req, res) => {
+app.post("/api/ads", createAdRateLimit, async (req, res) => {
   try {
     const {
       adType,
