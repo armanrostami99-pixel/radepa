@@ -457,7 +457,7 @@ function render(){
   out+='<span class="badge '+(x.type!=='lost'?'found':'')+'">'+(x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت')+'</span>';
   if(found)out+='<span class="badge found"> • وضعیت: حیوان پیدا شد</span>';else if(expired)out+='<span class="badge"> • آگهی منقضی شده</span>';
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
-  if(x.date)out+='<p>🕒 '+esc(x.date)+'</p>';
+  if(x.date){const displayDate=local?x.date:(Number.isNaN(new Date(x.date).getTime())?x.date:new Date(x.date).toLocaleDateString('fa-IR'));out+='<p>🕒 '+esc(displayDate)+'</p>'}
   out+='<details><summary>جزئیات آگهی</summary><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p></details>';
   out+='<p style="font-size:10px">'+(local?(found?'پایان آگهی: پیدا شد':expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
