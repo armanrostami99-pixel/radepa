@@ -20,6 +20,7 @@ enum AdStatus {
   ACTIVE
   RESOLVED
   EXPIRED
+  BLOCKED
 }
 
 // دسته‌بندی حیوان
@@ -108,4 +109,27 @@ model PhoneVerification {
 
   @@index([phone, createdAt])
   @@index([expiresAt])
+}
+
+
+// حساب‌های مدیر سامانه
+model AdminCredential {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// گزارش غیرقابل‌حذف اقدامات مدیریتی
+model AdminAction {
+  id            String   @id @default(cuid())
+  adminUsername String
+  adId          String?
+  action        String
+  reason        String
+  createdAt     DateTime @default(now())
+
+  @@index([adId, createdAt])
+  @@index([createdAt])
 }
