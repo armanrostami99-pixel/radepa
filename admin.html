@@ -378,7 +378,7 @@
             await loadAds();
           } catch (error) { showNotice(error.message, true); }
         });
-      } else {
+      } else if (ad.status === "BLOCKED") {
         addActionButton(actions, "رفع مسدودی", "primary", async () => {
           const reason = window.prompt("دلیل رفع مسدودی را بنویس (حداقل ۱۰ نویسه):");
           if (!reason) return;
