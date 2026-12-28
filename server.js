@@ -56,6 +56,7 @@ const uploadRateLimit = createRateLimiter(60 * 60 * 1000, 15, "image-upload");
 const createAdRateLimit = createRateLimiter(60 * 60 * 1000, 5, "ad-create");
 const adminSetupRateLimit = createRateLimiter(60 * 60 * 1000, 3, "admin-setup");
 const adminLoginRateLimit = createRateLimiter(60 * 60 * 1000, 5, "admin-login");
+const adminRecoveryRateLimit = createRateLimiter(60 * 60 * 1000, 3, "admin-recovery");
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -1034,6 +1035,59 @@ app.post("/api/admin/setup", adminSetupRateLimit, async (req, res) => {
 });
 
 // ورود مدیر با نشست امضاشده و کوکی HttpOnly.
+
+// بازیابی گذرواژه مدیر اصلی با کلید راه‌اندازی نگهداری‌شده در تنظیمات سرور.
+app.post("/api/admin/recover", adminRecoveryRateLimit, async (req, res) => {
+  try {
+    const bootstrapToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+    if (typeof bootstrapToken !== "string" || bootstrapToken.length < 32) {
+      return res.status(503).json({ status: "error", message: "بازیابی امن در سرور فعال نیست." });
+    }
+    const { token, username, password } = req.body || {};
+    if (!safeTextEqual(token, bootstrapToken)) {
+      return res.status(401).json({ status: "error", message: "کلید بازیابی نادرست است." });
+    }
+    if (typeof username !== "string" || !/^[A-Za-z0-9._-]{3,40}$/.test(username.trim())) {
+      return res.status(400).json({ status: "error", message: "نام کاربری باید ۳ تا ۴۰ نویسه و فقط شامل حروف انگلیسی، عدد، نقطه، زیرخط یا خط تیره باشد." });
+    }
+    if (typeof password !== "string" || password.length < 14 || password.length > 128) {
+      return res.status(400).json({ status: "error", message: "گذرواژه باید بین ۱۴ تا ۱۲۸ نویسه باشد." });
+    }
+
+    const admin = await prisma.adminCredential.findFirst({ where: { isPrimary: true } });
+    if (!admin) {
+      return res.status(404).json({ status: "error", message: "حساب مدیر اصلی پیدا نشد؛ از راه‌اندازی اولیه استفاده کن." });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.adminCredential.update({
+        where: { id: admin.id },
+        data: {
+          username: username.trim(),
+          passwordHash: hashAdminPassword(password),
+          sessionVersion: { increment: 1 },
+          updatedAt: new Date()
+        }
+      });
+      await tx.adminAction.create({
+        data: {
+          adminUsername: username.trim(),
+          action: "ADMIN_RECOVERY",
+          reason: "Primary administrator credentials recovered using bootstrap token"
+        }
+      });
+    });
+
+    res.json({ status: "success", username: username.trim(), message: "گذرواژه مدیر بازیابی شد. کلید راه‌اندازی را از تنظیمات سرور غیرفعال کن." });
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({ status: "error", message: "این نام کاربری قبلاً استفاده شده است." });
+    }
+    console.error("Admin recovery error:", error);
+    res.status(500).json({ status: "error", message: "بازیابی حساب مدیر انجام نشد." });
+  }
+});
+
 app.post("/api/admin/login", adminLoginRateLimit, async (req, res) => {
   try {
     const secret = process.env.ADMIN_SESSION_SECRET;
