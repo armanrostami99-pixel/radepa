@@ -1186,7 +1186,18 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
     if (!Number.isSafeInteger(skip)) {
       return res.status(400).json({ status: "error", message: "شماره صفحه بیش از حد بزرگ است." });
     }
-    const where = status === "ALL" ? {} : { status };
+    const now = new Date();
+    const where = status === "ALL" ? {} :
+      status === "EXPIRED" ? {
+        OR: [
+          { status: "EXPIRED" },
+          { status: "ACTIVE", expiresAt: { lte: now } }
+        ]
+      } :
+      status === "ACTIVE" ? {
+        status: "ACTIVE",
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }]
+      } : { status };
     if (search) {
       where.OR = [
         { id: { contains: search, mode: "insensitive" } },
@@ -1211,7 +1222,12 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
       }),
       prisma.ad.count({ where })
     ]);
-    res.json({ status: "success", page, limit, total, totalPages: Math.ceil(total / limit), ads });
+    const normalizedAds = ads.map((ad) => ({
+      ...ad,
+      status: ad.status === "ACTIVE" && ad.expiresAt && ad.expiresAt <= now
+        ? "EXPIRED" : ad.status
+    }));
+    res.json({ status: "success", page, limit, total, totalPages: Math.ceil(total / limit), ads: normalizedAds });
   } catch (error) {
     console.error("Admin list ads error:", error);
     res.status(500).json({ status: "error", message: "Could not retrieve ads" });
