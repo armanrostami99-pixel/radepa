@@ -29,7 +29,7 @@ const API='https://radpa-server.onrender.com/api/ads/';
 const id=new URLSearchParams(location.search).get('id');
 const state=document.getElementById('state');
 const text=(id,value)=>document.getElementById(id).textContent=value||'ثبت نشده';
-function formatDate(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleDateString('fa-IR')}
+function formatDate(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleDateString('fa-IR',{timeZone:'UTC'})}
 (async()=>{
  if(!id){state.className='error';state.textContent='شناسه آگهی در لینک وجود ندارد.';return}
  try{
