@@ -346,7 +346,7 @@ async function submitForm(e){
    const dateISO=jalaliDateToISO();
    const species=document.getElementById('species').value.trim();
    const features=document.getElementById('features').value.trim();
-   const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\\n\\n');
+   const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\n\n');
    const payload={adType:type==='lost'?'LOST':type==='sighted'?'SIGHTED':'FOUND',animalCategory:selectedCategory,animalType:species,animalName:document.getElementById('title').value.trim(),description,imageUrl,location:document.getElementById('location').value.trim(),seenAt:dateISO,contactMethod:method,phone,telegram};
    await ownerRequest(editingId,'','PATCH',payload);
    ownerRecords[String(editingId)].fields={title:payload.animalName,species,category:selectedCategory,features,location:payload.location,date:document.getElementById('date').dataset.jalali||'',phone,telegram,desc:document.getElementById('desc').value.trim(),contactMethod:method};saveOwnerRecords();
