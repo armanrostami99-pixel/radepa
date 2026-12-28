@@ -1199,13 +1199,18 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }]
       } : { status };
     if (search) {
-      where.OR = [
-        { id: { contains: search, mode: "insensitive" } },
-        { animalType: { contains: search, mode: "insensitive" } },
-        { animalName: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-        { location: { contains: search, mode: "insensitive" } },
-        { posterName: { contains: search, mode: "insensitive" } }
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [
+            { id: { contains: search, mode: "insensitive" } },
+            { animalType: { contains: search, mode: "insensitive" } },
+            { animalName: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+            { location: { contains: search, mode: "insensitive" } },
+            { posterName: { contains: search, mode: "insensitive" } }
+          ]
+        }
       ];
     }
     const [ads, total] = await Promise.all([
