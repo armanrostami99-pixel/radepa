@@ -401,9 +401,12 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
-    // Include resolved and expired records so their owners can still renew or delete them.
     const where = {
-      status: { in: ["ACTIVE", "RESOLVED"] }
+      status: "ACTIVE",
+      OR: [
+        { expiresAt: null },
+        { expiresAt: { gt: new Date() } }
+      ]
     };
 
     if (adType) {
@@ -627,6 +630,19 @@ app.post("/api/ads/:id/renew", async (req, res) => {
   } catch (error) {
     console.error("Renew ad error:", error);
     res.status(500).json({ status: "error", message: "Could not renew ad" });
+  }
+});
+
+// دریافت جزئیات مدیریتی فقط برای مالک آگهی
+app.get("/api/ads/:id/manage", async (req, res) => {
+  try {
+    const ad = await findOwnedAd(req, res);
+    if (!ad) return;
+    const { ownerTokenHash, ...safeAd } = ad;
+    res.json({ status: "success", ad: safeAd });
+  } catch (error) {
+    console.error("Get owned ad error:", error);
+    res.status(500).json({ status: "error", message: "Could not retrieve owned ad" });
   }
 });
 
