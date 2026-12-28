@@ -360,7 +360,9 @@ app.get("/api/ads", async (req, res) => {
     const {
       adType,
       animalCategory,
-      search
+      search,
+      city,
+      area
     } = req.query;
 
     const page = Number(req.query.page || 1);
@@ -411,6 +413,16 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
+    if (
+      (city !== undefined && (typeof city !== "string" || city.length > 100)) ||
+      (area !== undefined && (typeof area !== "string" || area.length > 100))
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid location filter"
+      });
+    }
+
     const where = {
       status: "ACTIVE",
       OR: [
@@ -430,37 +442,36 @@ app.get("/api/ads", async (req, res) => {
     const searchText =
       typeof search === "string" ? search.trim() : "";
 
+    const filters = [];
+
     if (searchText) {
-      where.AND = [
-        {
-          OR: [
-            {
-              animalType: {
-                contains: searchText,
-                mode: "insensitive"
-              }
-            },
-            {
-              animalName: {
-                contains: searchText,
-                mode: "insensitive"
-              }
-            },
-            {
-              description: {
-                contains: searchText,
-                mode: "insensitive"
-              }
-            },
-            {
-              location: {
-                contains: searchText,
-                mode: "insensitive"
-              }
-            }
-          ]
-        }
-      ];
+      filters.push({
+        OR: [
+          { animalType: { contains: searchText, mode: "insensitive" } },
+          { animalName: { contains: searchText, mode: "insensitive" } },
+          { description: { contains: searchText, mode: "insensitive" } },
+          { location: { contains: searchText, mode: "insensitive" } }
+        ]
+      });
+    }
+
+    const cityText = typeof city === "string" ? city.trim() : "";
+    const areaText = typeof area === "string" ? area.trim() : "";
+
+    if (cityText) {
+      filters.push({
+        location: { contains: cityText, mode: "insensitive" }
+      });
+    }
+
+    if (areaText) {
+      filters.push({
+        location: { contains: areaText, mode: "insensitive" }
+      });
+    }
+
+    if (filters.length) {
+      where.AND = filters;
     }
 
     const skip = (page - 1) * limit;
