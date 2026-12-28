@@ -4,6 +4,7 @@ const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
 const cloudinary = require("cloudinary").v2;
 const multer = require("multer");
+const crypto = require("crypto");
 require("dotenv").config();
 
 const app = express();
@@ -150,8 +151,13 @@ app.post("/api/ads", async (req, res) => {
       posterName,
       contactMethod,
       phone,
-      telegram
+      telegram,
+      ownerToken
     } = req.body;
+
+    if (typeof ownerToken !== "string" || !/^[a-f0-9]{64}$/i.test(ownerToken)) {
+      return res.status(400).json({ status: "error", message: "Invalid ownership token" });
+    }
 
     const requiredFields = {
       adType,
@@ -303,6 +309,7 @@ app.post("/api/ads", async (req, res) => {
         contactMethod,
         phone: cleanPhone || null,
         telegram: cleanTelegram || null,
+        ownerTokenHash: crypto.createHash("sha256").update(ownerToken).digest("hex"),
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       },
       select: {
@@ -501,6 +508,131 @@ app.get("/api/ads", async (req, res) => {
   }
 });
 
+// بررسی مالکیت آگهی با توکن محرمانه‌ای که فقط هنگام ثبت به ثبت‌کننده داده می‌شود
+async function findOwnedAd(req, res) {
+  const token = req.get("x-ad-owner-token");
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
+    res.status(401).json({ status: "error", message: "Ownership verification required" });
+    return null;
+  }
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const ad = await prisma.ad.findFirst({
+    where: { id: req.params.id, ownerTokenHash: tokenHash }
+  });
+  if (!ad) {
+    res.status(404).json({ status: "error", message: "Ad not found or ownership token is invalid" });
+    return null;
+  }
+  return ad;
+}
+
+// ویرایش آگهی آنلاین
+app.patch("/api/ads/:id", async (req, res) => {
+  try {
+    const ad = await findOwnedAd(req, res);
+    if (!ad) return;
+    const {
+      adType, animalCategory, animalType, animalName, description,
+      imageUrl, location, seenAt, contactMethod, phone, telegram
+    } = req.body || {};
+    if (!["LOST", "FOUND", "SIGHTED"].includes(adType) ||
+        !["DOG", "CAT", "BIRD", "OTHER"].includes(animalCategory) ||
+        !["PHONE", "TELEGRAM", "BOTH"].includes(contactMethod) ||
+        typeof animalType !== "string" || !animalType.trim() || animalType.length > 100 ||
+        typeof location !== "string" || !location.trim() || location.length > 300 ||
+        typeof imageUrl !== "string") {
+      return res.status(400).json({ status: "error", message: "Invalid ad details" });
+    }
+    let parsedImageUrl;
+    try { parsedImageUrl = new URL(imageUrl); } catch {
+      return res.status(400).json({ status: "error", message: "Invalid image URL" });
+    }
+    if (parsedImageUrl.protocol !== "https:" ||
+        parsedImageUrl.hostname !== "res.cloudinary.com" ||
+        !parsedImageUrl.pathname.includes("/image/upload/") ||
+        !parsedImageUrl.pathname.includes("/radepa/ads/")) {
+      return res.status(400).json({ status: "error", message: "Image must be uploaded to Radpa Cloudinary storage" });
+    }
+    const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+    const cleanTelegram = typeof telegram === "string" ? telegram.trim() : "";
+    if ((contactMethod === "PHONE" && !cleanPhone) ||
+        (contactMethod === "TELEGRAM" && !cleanTelegram) ||
+        (contactMethod === "BOTH" && (!cleanPhone || !cleanTelegram))) {
+      return res.status(400).json({ status: "error", message: "Contact details do not match contact method" });
+    }
+    const parsedSeenAt = seenAt ? new Date(seenAt) : null;
+    if (parsedSeenAt && Number.isNaN(parsedSeenAt.getTime())) {
+      return res.status(400).json({ status: "error", message: "Invalid date" });
+    }
+    const updated = await prisma.ad.update({
+      where: { id: ad.id },
+      data: {
+        adType, animalCategory, animalType: animalType.trim(),
+        animalName: typeof animalName === "string" && animalName.trim() ? animalName.trim() : null,
+        description: typeof description === "string" ? description.trim().slice(0, 3000) : "",
+        imageUrl, location: location.trim(), seenAt: parsedSeenAt,
+        contactMethod, phone: cleanPhone || null, telegram: cleanTelegram || null
+      },
+      select: {
+        id: true, adType: true, status: true, animalCategory: true,
+        animalType: true, animalName: true, description: true, imageUrl: true,
+        location: true, seenAt: true, createdAt: true, expiresAt: true
+      }
+    });
+    res.json({ status: "success", ad: updated });
+  } catch (error) {
+    console.error("Update ad error:", error);
+    res.status(500).json({ status: "error", message: "Could not update ad" });
+  }
+});
+
+// حذف آگهی آنلاین
+app.delete("/api/ads/:id", async (req, res) => {
+  try {
+    const ad = await findOwnedAd(req, res);
+    if (!ad) return;
+    await prisma.ad.delete({ where: { id: ad.id } });
+    res.json({ status: "success", message: "Ad deleted" });
+  } catch (error) {
+    console.error("Delete ad error:", error);
+    res.status(500).json({ status: "error", message: "Could not delete ad" });
+  }
+});
+
+// علامت‌گذاری حیوان به‌عنوان پیدا‌شده / پرونده بسته‌شده
+app.post("/api/ads/:id/resolve", async (req, res) => {
+  try {
+    const ad = await findOwnedAd(req, res);
+    if (!ad) return;
+    const updated = await prisma.ad.update({
+      where: { id: ad.id },
+      data: { status: "RESOLVED" },
+      select: { id: true, status: true, expiresAt: true }
+    });
+    res.json({ status: "success", ad: updated });
+  } catch (error) {
+    console.error("Resolve ad error:", error);
+    res.status(500).json({ status: "error", message: "Could not resolve ad" });
+  }
+});
+
+// تمدید آگهی برای ۳۰ روز
+app.post("/api/ads/:id/renew", async (req, res) => {
+  try {
+    const ad = await findOwnedAd(req, res);
+    if (!ad) return;
+    const updated = await prisma.ad.update({
+      where: { id: ad.id },
+      data: { status: "ACTIVE", expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+      select: { id: true, status: true, expiresAt: true }
+    });
+    res.json({ status: "success", ad: updated });
+  } catch (error) {
+    console.error("Renew ad error:", error);
+    res.status(500).json({ status: "error", message: "Could not renew ad" });
+  }
+});
+
 // دریافت جزئیات یک آگهی
 app.get("/api/ads/:id", async (req, res) => {
   try {
@@ -589,6 +721,7 @@ app.get("/api/ads/:id", async (req, res) => {
 async function startServer() {
   try {
     await prisma.$executeRawUnsafe('ALTER TYPE "AdType" ADD VALUE IF NOT EXISTS \'SIGHTED\'');
+    await prisma.$executeRawUnsafe('ALTER TABLE "Ad" ADD COLUMN IF NOT EXISTS "ownerTokenHash" TEXT');
     await prisma.$executeRawUnsafe('UPDATE "Ad" SET "expiresAt" = "createdAt" + INTERVAL \'30 days\' WHERE "expiresAt" IS NULL');
     const PORT = process.env.PORT || 3000;
     app.listen(PORT, () => {
