@@ -368,7 +368,7 @@
       content.appendChild(make("p", "meta", "تاریخ ثبت: " + formatDate(ad.createdAt) + " · اعتبار تا: " + formatDate(ad.expiresAt)));
       if (ad.description) content.appendChild(make("p", "description", ad.description));
       const actions = make("div", "actions");
-      if (ad.status !== "BLOCKED") {
+      if (ad.status === "ACTIVE") {
         addActionButton(actions, "مسدود کردن", "warn", async () => {
           const reason = window.prompt("دلیل مسدودسازی را بنویس (حداقل ۱۰ نویسه):");
           if (!reason) return;
