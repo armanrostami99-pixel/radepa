@@ -364,12 +364,8 @@
       const status = make("span", "status " + ad.status, statusNames[ad.status] || ad.status);
       content.appendChild(status);
       content.appendChild(make("p", "meta", (typeNames[ad.adType] || ad.adType) + " · " + (categoryNames[ad.animalCategory] || ad.animalCategory) + " · " + ad.location + " · شناسه: " + ad.id));
-      content.appendChild(make("p", "meta", "ثبت‌کننده: " + ad.posterName + " · تاریخ ثبت: " + formatDate(ad.createdAt) + " · اعتبار تا: " + formatDate(ad.expiresAt)));
+      content.appendChild(make("p", "meta", "تاریخ ثبت: " + formatDate(ad.createdAt) + " · اعتبار تا: " + formatDate(ad.expiresAt)));
       if (ad.description) content.appendChild(make("p", "description", ad.description));
-      const contacts = [];
-      if (ad.phone) contacts.push("تلفن: " + ad.phone);
-      if (ad.telegram) contacts.push("تلگرام: " + ad.telegram);
-      if (contacts.length) content.appendChild(make("div", "contact", contacts.join(" | ")));
       const actions = make("div", "actions");
       if (ad.status !== "BLOCKED") {
         addActionButton(actions, "مسدود کردن", "warn", async () => {
