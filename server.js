@@ -152,7 +152,8 @@ function adminNoStore(req, res, next) {
 function requireAdminSameOrigin(req, res, next) {
   const origin = req.get("origin");
   const host = req.get("host");
-  if (origin && origin !== "https://" + host) {
+  const isStateChanging = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  if ((isStateChanging && !origin) || (origin && origin !== "https://" + host)) {
     return res.status(403).json({ status: "error", message: "درخواست خارج از پنل مدیریت پذیرفته نمی‌شود." });
   }
   next();
