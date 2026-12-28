@@ -508,6 +508,12 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
           message: "Invalid date"
         });
       }
+      if (parsedSeenAt > new Date()) {
+        return res.status(400).json({
+          status: "error",
+          message: "Seen date cannot be in the future"
+        });
+      }
     }
 
     const newAd = await prisma.ad.create({
@@ -798,6 +804,9 @@ app.patch("/api/ads/:id", async (req, res) => {
     const parsedSeenAt = seenAt ? new Date(seenAt) : null;
     if (parsedSeenAt && Number.isNaN(parsedSeenAt.getTime())) {
       return res.status(400).json({ status: "error", message: "Invalid date" });
+    }
+    if (parsedSeenAt && parsedSeenAt > new Date()) {
+      return res.status(400).json({ status: "error", message: "Seen date cannot be in the future" });
     }
     const updated = await prisma.ad.update({
       where: { id: ad.id },
