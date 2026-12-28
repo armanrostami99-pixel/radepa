@@ -207,6 +207,7 @@
     async function init() {
       try {
         const state = await api("/api/admin/setup-status");
+        $("recoveryToggle").hidden = !state.recoveryAvailable;
         if (state.setupRequired) {
           if (state.setupAvailable) {
             showOnly("setupPanel");
