@@ -1195,8 +1195,7 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
         select: {
           id: true, adType: true, status: true, animalCategory: true,
           animalType: true, animalName: true, description: true, imageUrl: true,
-          location: true, seenAt: true, posterName: true, contactMethod: true,
-          phone: true, telegram: true, createdAt: true, expiresAt: true
+          location: true, seenAt: true, createdAt: true, expiresAt: true
         }
       }),
       prisma.ad.count({ where })
