@@ -1107,9 +1107,11 @@ app.post("/api/admin/password", requireAdmin, async (req, res) => {
 app.get("/api/admin/ads", requireAdmin, async (req, res) => {
   try {
     const status = typeof req.query.status === "string" ? req.query.status : "ALL";
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const page = Number(req.query.page || 1);
     const limit = Number(req.query.limit || 25);
     if (!["ALL", "ACTIVE", "RESOLVED", "EXPIRED", "BLOCKED"].includes(status) ||
+        (req.query.search !== undefined && (typeof req.query.search !== "string" || req.query.search.length > 100)) ||
         !Number.isSafeInteger(page) || page < 1 ||
         !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
       return res.status(400).json({ status: "error", message: "Invalid admin ad filters" });
@@ -1119,6 +1121,16 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
       return res.status(400).json({ status: "error", message: "Page number is too large" });
     }
     const where = status === "ALL" ? {} : { status };
+    if (search) {
+      where.OR = [
+        { id: { contains: search, mode: "insensitive" } },
+        { animalType: { contains: search, mode: "insensitive" } },
+        { animalName: { contains: search, mode: "insensitive" } },
+        { description: { contains: search, mode: "insensitive" } },
+        { location: { contains: search, mode: "insensitive" } },
+        { posterName: { contains: search, mode: "insensitive" } }
+      ];
+    }
     const [ads, total] = await Promise.all([
       prisma.ad.findMany({
         where,
