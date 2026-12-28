@@ -26,7 +26,7 @@
     button:disabled { opacity:.55; cursor:wait; }
     .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     .row > * { flex:0 0 auto; }
-    .toolbar { display:grid; grid-template-columns:minmax(160px,1fr) auto auto; gap:10px; align-items:end; }
+    .toolbar { display:grid; grid-template-columns:minmax(150px,1fr) minmax(180px,2fr) auto auto auto; gap:10px; align-items:end; }
     .notice { padding:10px 12px; border-radius:10px; margin:12px 0; background:#eef4f0; color:#294b3a; }
     .notice.error { background:#f9e9e9; color:var(--red); }
     .ad-card { border:1px solid var(--line); border-radius:14px; padding:15px; margin:12px 0; display:grid; grid-template-columns:140px minmax(0,1fr); gap:15px; }
@@ -47,7 +47,7 @@
       main { width:calc(100% - 20px); margin-top:16px; }
       .panel { padding:14px; }
       .toolbar { grid-template-columns:1fr 1fr; }
-      .toolbar select { grid-column:1 / -1; }
+      .toolbar select, .toolbar input { grid-column:1 / -1; }
       .ad-card { grid-template-columns:1fr; }
       .ad-card img { height:190px; }
     }
@@ -113,11 +113,18 @@
               <option value="EXPIRED">منقضی</option>
             </select>
           </div>
-          <button id="refreshButton" class="primary">به‌روزرسانی</button>
+          <div><label for="adminSearch">جست‌وجو در آگهی‌ها</label><input id="adminSearch" placeholder="شناسه، حیوان، نام ثبت‌کننده یا محل"></div>
+          <button id="searchButton" class="primary">جست‌وجو</button>
+          <button id="refreshButton">به‌روزرسانی</button>
           <button id="auditToggle">گزارش اقدامات</button>
         </div>
         <p id="summary" class="muted"></p>
         <div id="adsList"></div>
+        <div class="row" style="justify-content:center;margin-top:14px">
+          <button id="prevPage">صفحه قبل</button>
+          <span id="pageInfo" class="muted">صفحه ۱ از ۱</span>
+          <button id="nextPage">صفحه بعد</button>
+        </div>
       </div>
 
       <section id="auditPanel" class="panel" hidden>
@@ -130,6 +137,9 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const notice = $("notice");
+    let currentPage = 1;
+    let totalPages = 1;
+    let currentSearch = "";
 
     function showNotice(message, isError = false) {
       notice.textContent = message;
@@ -256,13 +266,23 @@
       await loadAds();
     }
 
-    async function loadAds() {
+    async function loadAds(page = currentPage) {
       hideNotice();
+      currentPage = page;
       $("adsList").replaceChildren(make("p", "muted", "در حال بارگذاری آگهی‌ها…"));
       try {
-        const status = encodeURIComponent($("statusFilter").value);
-        const result = await api("/api/admin/ads?status=" + status + "&page=1&limit=50");
-        $("summary").textContent = "تعداد آگهی‌ها: " + result.total + " — حداکثر ۵۰ مورد در هر بار نمایش";
+        const params = new URLSearchParams({
+          status: $("statusFilter").value,
+          page: String(currentPage),
+          limit: "50"
+        });
+        if (currentSearch) params.set("search", currentSearch);
+        const result = await api("/api/admin/ads?" + params.toString());
+        totalPages = Math.max(1, result.totalPages || 1);
+        $("summary").textContent = "تعداد آگهی‌ها: " + result.total + " · صفحه " + currentPage + " از " + totalPages;
+        $("pageInfo").textContent = "صفحه " + currentPage + " از " + totalPages;
+        $("prevPage").disabled = currentPage <= 1;
+        $("nextPage").disabled = currentPage >= totalPages;
         $("adsList").replaceChildren();
         if (!result.ads.length) {
           $("adsList").appendChild(make("p", "muted", "آگهی‌ای در این بخش وجود ندارد."));
@@ -299,7 +319,7 @@
       const categoryNames = { DOG: "سگ", CAT: "گربه", BIRD: "پرنده", OTHER: "سایر" };
       const status = make("span", "status " + ad.status, statusNames[ad.status] || ad.status);
       content.appendChild(status);
-      content.appendChild(make("p", "meta", (typeNames[ad.adType] || ad.adType) + " · " + (categoryNames[ad.animalCategory] || ad.animalCategory) + " · " + ad.location));
+      content.appendChild(make("p", "meta", (typeNames[ad.adType] || ad.adType) + " · " + (categoryNames[ad.animalCategory] || ad.animalCategory) + " · " + ad.location + " · شناسه: " + ad.id));
       content.appendChild(make("p", "meta", "ثبت‌کننده: " + ad.posterName + " · تاریخ ثبت: " + formatDate(ad.createdAt) + " · اعتبار تا: " + formatDate(ad.expiresAt)));
       if (ad.description) content.appendChild(make("p", "description", ad.description));
       const contacts = [];
@@ -362,8 +382,25 @@
       } catch (error) { showNotice(error.message, true); }
     }
 
-    $("statusFilter").addEventListener("change", loadAds);
-    $("refreshButton").addEventListener("click", loadAds);
+    $("statusFilter").addEventListener("change", () => loadAds(1));
+    $("searchButton").addEventListener("click", () => {
+      currentSearch = $("adminSearch").value.trim();
+      loadAds(1);
+    });
+    $("adminSearch").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        currentSearch = $("adminSearch").value.trim();
+        loadAds(1);
+      }
+    });
+    $("refreshButton").addEventListener("click", () => loadAds(currentPage));
+    $("prevPage").addEventListener("click", () => {
+      if (currentPage > 1) loadAds(currentPage - 1);
+    });
+    $("nextPage").addEventListener("click", () => {
+      if (currentPage < totalPages) loadAds(currentPage + 1);
+    });
     $("auditToggle").addEventListener("click", async () => {
       $("auditPanel").hidden = !$("auditPanel").hidden;
       if (!$("auditPanel").hidden) await loadActions();
