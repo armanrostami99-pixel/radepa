@@ -114,11 +114,13 @@ model PhoneVerification {
 
 // حساب‌های مدیر سامانه
 model AdminCredential {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(cuid())
+  username       String   @unique
+  passwordHash   String
+  isPrimary      Boolean  @default(true) @unique
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 // گزارش غیرقابل‌حذف اقدامات مدیریتی
