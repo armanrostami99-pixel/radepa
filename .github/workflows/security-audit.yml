@@ -42,7 +42,7 @@ jobs:
           for (const file of ['Radpa_homepage_redesign_v13.html', 'ad.html', 'admin.html']) {
             if (!fs.existsSync(file)) throw new Error('Missing expected page: ' + file);
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
             if (!scripts.length) throw new Error('No script found in ' + file);
             for (const [index, match] of scripts.entries()) {
               try {
