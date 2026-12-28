@@ -279,7 +279,7 @@ function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries)
 function updateDateLabel(t){const labels={lost:'تاریخ گم‌شدن',caring:'تاریخ پیدا شدن',sighted:'تاریخ مشاهده'};const label=labels[t]||'تاریخ رویداد';document.getElementById('dateLabel').textContent=label;document.getElementById('date').setAttribute('aria-label',label+' به شمسی')}
 function openForm(t,id=null){document.getElementById('form').reset();editingId=id;editingSource=null;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>String(e.id)===String(id))||serverEntries.find(e=>String(e.id)===String(id));if(x){editingSource=x.source||'local';const saved=ownerRecords[String(id)]?.fields||{};for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=saved[k]??x[k]??''}const method=document.getElementById('contactMethod');if(method)method.value=saved.contactMethod||({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';const categoryEl=document.getElementById('animalCategory');if(categoryEl)categoryEl.value=saved.category||x.category||animalCategoryFromText(saved.species||x.species||'');if(x.date&&saved.date)document.getElementById('date').dataset.jalali=saved.date;if(editingSource==='server'&&!ownerRecords[String(id)]){alert('کلید مدیریت این آگهی روی این دستگاه موجود نیست.');return}document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
 function closeForm(){document.getElementById('modal').style.display='none'}
-function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadServerAds(false)}
 async function compressPhoto(file){
  let source,width,height,bitmap;
  if('createImageBitmap' in window){bitmap=await createImageBitmap(file);source=bitmap;width=bitmap.width;height=bitmap.height}
@@ -478,8 +478,9 @@ function render(){
  more.disabled=serverLoading;
  more.textContent=serverLoading?'در حال دریافت…':'نمایش آگهی‌های بیشتر';
 }
-function runSearch(){
+async function runSearch(){
  render();
+ await loadServerAds(false);
  const countEl=document.getElementById('searchResultsCount');
  const resultCount=document.querySelectorAll('#list .listing').length;
  if(countEl)countEl.textContent='نتیجه جست‌وجو: '+resultCount+' آگهی پیدا شد.';
@@ -499,7 +500,15 @@ async function loadServerAds(loadMore=false){
  serverLoading=true;
  try{
   const requestedPage=loadMore?serverPage+1:1;
-  const response=await fetch(RADPA_API_URL+'?page='+requestedPage+'&limit=50',{method:'GET',headers:{'Accept':'application/json'}});
+  const params=new URLSearchParams({page:String(requestedPage),limit:'50'});
+  const searchText=document.getElementById('search').value.trim().slice(0,100);
+  const speciesFilter=document.getElementById('speciesFilter').value;
+  const categoryMap={'سگ':'DOG','گربه':'CAT','پرنده':'BIRD','سایر':'OTHER'};
+  const adTypeMap={lost:'LOST',sighted:'SIGHTED',caring:'FOUND'};
+  if(searchText)params.set('search',searchText);
+  if(categoryMap[speciesFilter])params.set('animalCategory',categoryMap[speciesFilter]);
+  if(adTypeMap[filter])params.set('adType',adTypeMap[filter]);
+  const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',headers:{'Accept':'application/json'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
