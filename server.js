@@ -17,10 +17,11 @@ app.use(express.json({ limit: "2mb" }));
 // محدودسازی درخواست‌های پرهزینه برای جلوگیری از سوءاستفاده
 const rateLimitBuckets = new Map();
 
-function createRateLimiter(windowMs, maxRequests) {
+function createRateLimiter(windowMs, maxRequests, scope) {
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip || req.socket.remoteAddress || "unknown";
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    const key = `${scope}:${clientIp}`;
     let bucket = rateLimitBuckets.get(key);
 
     if (!bucket || now - bucket.startedAt >= windowMs) {
@@ -50,8 +51,8 @@ function createRateLimiter(windowMs, maxRequests) {
   };
 }
 
-const uploadRateLimit = createRateLimiter(60 * 60 * 1000, 15);
-const createAdRateLimit = createRateLimiter(60 * 60 * 1000, 5);
+const uploadRateLimit = createRateLimiter(60 * 60 * 1000, 15, "image-upload");
+const createAdRateLimit = createRateLimiter(60 * 60 * 1000, 5, "ad-create");
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
