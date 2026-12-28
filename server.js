@@ -915,8 +915,6 @@ app.get("/api/ads/:id", async (req, res) => {
         description: true,
         imageUrl: true,
         location: true,
-        latitude: true,
-        longitude: true,
         seenAt: true,
         posterName: true,
         contactMethod: true,
