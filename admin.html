@@ -159,7 +159,11 @@
         }
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "درخواست انجام نشد.");
+      if (!response.ok) {
+        const error = new Error(data.message || "درخواست انجام نشد.");
+        error.status = response.status;
+        throw error;
+      }
       return data;
     }
 
@@ -292,9 +296,7 @@
       } catch (error) {
         $("adsList").replaceChildren();
         showNotice(error.message, true);
-        if (error.message.includes("نشست") || error.message.includes("ورود")) {
-          showOnly("loginPanel");
-        }
+        if (error.status === 401) showOnly("loginPanel");
       }
     }
 
