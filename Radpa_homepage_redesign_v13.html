@@ -261,7 +261,12 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  </form>
 </div></div>
 <script>
-let entries=[];let serverEntries=[];let filter='all';let editingId=null;let adoptions=[];try{adoptions=JSON.parse(localStorage.getItem('redpa_adoptions')||'[]')}catch(e){adoptions=[]}
+let entries=[];let serverEntries=[];let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
+function saveOwnerRecords(){try{localStorage.setItem('radpa_owner_records',JSON.stringify(ownerRecords));return true}catch(e){alert('ذخیره کلید مدیریت این آگهی روی دستگاه ممکن نشد. این مرورگر را پاک نکن تا امکان مدیریت آگهی از بین نرود.');return false}}
+function createOwnerToken(){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
+function ownerHeaders(id){const record=ownerRecords[String(id)];return record?{'x-ad-owner-token':record.token}:null}
+async function ownerRequest(id,path,method='POST',body=null){const headers=ownerHeaders(id);if(!headers)throw new Error('owner-token-missing');if(body){headers['Content-Type']='application/json'}const response=await fetch('https://radpa-server.onrender.com/api/ads/'+encodeURIComponent(id)+path,{method,headers,body:body?JSON.stringify(body):undefined});const data=await response.json().catch(()=>({}));if(!response.ok||data.status!=='success')throw new Error(data.message||'request-failed');return data}
+let adoptions=[];try{adoptions=JSON.parse(localStorage.getItem('redpa_adoptions')||'[]')}catch(e){adoptions=[]}
 try{entries=JSON.parse(localStorage.getItem('redpa_entries')||'[]')}catch(e){entries=[]}
 const AD_VALIDITY_MS=30*24*60*60*1000, AD_GRACE_MS=15*24*60*60*1000;
 function entryCreatedAt(x){const n=Number(x.createdAt||x.id);return Number.isFinite(n)&&n>0?n:Date.now()}
@@ -271,7 +276,7 @@ function cleanupEntries(){const now=Date.now(),before=entries.length;entries=ent
 cleanupEntries();
 function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries));return true}catch(e){alert('فضای ذخیره‌سازی مرورگر کافی نیست. یک یا چند آگهی قدیمی را حذف کن و دوباره تلاش کن.');return false}}
 function updateDateLabel(t){const labels={lost:'تاریخ گم‌شدن',caring:'تاریخ پیدا شدن',sighted:'تاریخ مشاهده'};const label=labels[t]||'تاریخ رویداد';document.getElementById('dateLabel').textContent=label;document.getElementById('date').setAttribute('aria-label',label+' به شمسی')}
-function openForm(t,id=null){document.getElementById('form').reset();editingId=id;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>e.id===id);if(x){for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=x[k]||''}const method=document.getElementById('contactMethod');if(method)method.value=({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';if(!x.phone&&x.contact)x.phone=x.contact;if(x.date)document.getElementById('date').dataset.jalali=x.date;document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
+function openForm(t,id=null){document.getElementById('form').reset();editingId=id;editingSource=null;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>String(e.id)===String(id))||serverEntries.find(e=>String(e.id)===String(id));if(x){editingSource=x.source||'local';const saved=ownerRecords[String(id)]?.fields||{};for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=saved[k]??x[k]??''}const method=document.getElementById('contactMethod');if(method)method.value=saved.contactMethod||({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';if(x.date&&saved.date)document.getElementById('date').dataset.jalali=saved.date;if(editingSource==='server'&&!ownerRecords[String(id)]){alert('کلید مدیریت این آگهی روی این دستگاه موجود نیست.');return}document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
 function closeForm(){document.getElementById('modal').style.display='none'}
 function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
 async function compressPhoto(file){
@@ -325,7 +330,22 @@ async function submitForm(e){
    alert('اطلاعات تماس را مطابق روش انتخاب‌شده کامل کن.');return;
   }
   const type=document.getElementById('type').value;
-  const previous=editingId?entries.find(x=>x.id===editingId):null;
+  const previous=editingId?entries.find(x=>String(x.id)===String(editingId)):null;
+  const serverPrevious=editingId&&editingSource==='server'?serverEntries.find(x=>String(x.id)===String(editingId)):null;
+  if(serverPrevious){
+   const ownerToken=ownerRecords[String(editingId)]?.token;
+   if(!ownerToken)throw new Error('owner-token-missing');
+   let imageUrl=serverPrevious.photo;
+   if(file)imageUrl=await uploadAdPhoto(file);
+   const dateISO=jalaliDateToISO();
+   const species=document.getElementById('species').value.trim();
+   const features=document.getElementById('features').value.trim();
+   const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\\n\\n');
+   const payload={adType:type==='lost'?'LOST':type==='sighted'?'SIGHTED':'FOUND',animalCategory:serverPrevious.category||animalCategoryFromText(species),animalType:species,animalName:document.getElementById('title').value.trim(),description,imageUrl,location:document.getElementById('location').value.trim(),seenAt:dateISO,contactMethod:method,phone,telegram};
+   await ownerRequest(editingId,'','PATCH',payload);
+   ownerRecords[String(editingId)].fields={title:payload.animalName,species,features,location:payload.location,date:document.getElementById('date').dataset.jalali||'',phone,telegram,desc:document.getElementById('desc').value.trim(),contactMethod:method};saveOwnerRecords();
+   await loadServerAds();closeForm();editingId=null;editingSource=null;alert('آگهی آنلاین با موفقیت ویرایش شد.');return;
+  }
   if(previous){
    let photo='';
    if(file){if(!file.type.startsWith('image/'))throw new Error('photo-type');photo=await compressPhoto(file)}
@@ -358,13 +378,16 @@ async function submitForm(e){
    posterName:'کاربر ردپا',
    contactMethod:method,
    phone,
-   telegram
+   telegram,
+   ownerToken:createOwnerToken()
   };
   const response=await fetch('https://radpa-server.onrender.com/api/ads',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||result.status!=='success')throw new Error(result.message||'ad-create-failed');
+  ownerRecords[String(result.ad.id)]={token:payload.ownerToken,fields:{title:payload.animalName,species,features,location:payload.location,date:document.getElementById('date').dataset.jalali||'',phone,telegram,desc:document.getElementById('desc').value.trim(),contactMethod:method}};
+  saveOwnerRecords();
   await loadServerAds();
-  closeForm();editingId=null;
+  closeForm();editingId=null;editingSource=null;
   alert(type==='sighted'?'گزارش مشاهده با موفقیت ثبت شد و برای همه کاربران قابل مشاهده است.':'آگهی با موفقیت در ردپا ثبت شد و برای همه کاربران قابل مشاهده است.');
  }catch(err){
   const messages={
@@ -434,7 +457,7 @@ function render(){
    if(expired||found)out+='<button class="renew" onclick="renewEntry('+x.id+')">تمدید ۳۰روزه</button>';
    out+='<button class="remove" onclick="removeEntry('+x.id+')">حذف آگهی</button>';
    if(!expired&&!found)out+='<button class="renew" onclick="openForm(\''+x.type+'\','+x.id+')">ویرایش</button><button class="renew" onclick="makePoster('+x.id+')">ساخت پوستر</button><button class="renew" onclick="shareEntry('+x.id+')">اشتراک‌گذاری</button><button class="renew" onclick="caseFile('+x.id+')">پرونده و سرنخ‌ها</button>';
-  }else{out+='<button class="renew" onclick="shareServerAd(\''+esc(x.id)+'\')">اشتراک‌گذاری</button><span class="muted-note">مدیریت این آگهی از حساب ثبت‌کننده انجام می‌شود.</span>';}
+  }else{if(ownerRecords[String(x.id)]){if(!found)out+='<button class="mark-found" onclick="manageServerAd(\''+esc(x.id)+'\',\'resolve\')">علامت‌گذاری به‌عنوان پیدا‌شده</button>';if(found||remaining===0)out+='<button class="renew" onclick="manageServerAd(\''+esc(x.id)+'\',\'renew\')">تمدید ۳۰روزه</button>';out+='<button class="remove" onclick="manageServerAd(\''+esc(x.id)+'\',\'delete\')">حذف آگهی</button>';if(!found)out+='<button class="renew" onclick="openForm(\''+x.type+'\',\''+esc(x.id)+'\')">ویرایش</button>';}out+='<button class="renew" onclick="shareServerAd(\''+esc(x.id)+'\')">اشتراک‌گذاری</button>';if(!ownerRecords[String(x.id)])out+='<span class="muted-note">مدیریت این آگهی فقط از دستگاه ثبت‌کننده ممکن است.</span>';}
   return out+'</div></div></article>';
  };
  let el=document.getElementById('list');
@@ -454,7 +477,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
+ return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='RESOLVED'?'found':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
 async function loadServerAds(){
  const status=document.getElementById('serverStatus');
@@ -474,6 +497,7 @@ async function loadServerAds(){
  }
  render();
 }
+async function manageServerAd(id,action){const labels={resolve:'آگهی به‌عنوان پیدا‌شده علامت‌گذاری شود؟',renew:'اعتبار آگهی برای ۳۰ روز تمدید شود؟',delete:'این آگهی برای همه کاربران حذف شود؟'};if(!confirm(labels[action]||'ادامه می‌دهی؟'))return;try{if(action==='delete'){await ownerRequest(id,'','DELETE');delete ownerRecords[String(id)];saveOwnerRecords()}else await ownerRequest(id,action==='resolve'?'/resolve':'/renew','POST',{});await loadServerAds();alert(action==='delete'?'آگهی حذف شد.':action==='renew'?'اعتبار آگهی ۳۰ روز تمدید شد.':'وضعیت آگهی به پیدا‌شده تغییر کرد.')}catch(e){alert('عملیات انجام نشد: '+(e.message==='owner-token-missing'?'کلید مدیریت روی این دستگاه موجود نیست.':e.message))}}
 function markFound(id){const x=entries.find(x=>x.id===id);if(!x)return;if(confirm('وضعیت این آگهی به «حیوان پیدا شد» تغییر کند و از آگهی‌های فعال خارج شود؟')){x.status='found';x.resolvedAt=Date.now();save();render()}}
 function renewEntry(id){const x=entries.find(x=>x.id===id);if(!x)return;x.status='active';x.resolvedAt=null;x.expiresAt=Date.now()+AD_VALIDITY_MS;save();render();alert('اعتبار آگهی برای ۳۰ روز دیگر تمدید شد.')}
 function removeEntry(id){if(confirm('این آگهی از این دستگاه حذف شود؟')){entries=entries.filter(x=>x.id!==id);save();render()}}
