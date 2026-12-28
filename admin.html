@@ -85,6 +85,18 @@
         <input id="loginPassword" type="password" autocomplete="current-password" required>
         <div class="actions"><button class="primary" type="submit">ورود امن</button></div>
       </form>
+
+      <div class="actions"><button id="recoveryToggle" type="button" class="warn">بازیابی گذرواژه مدیر</button></div>
+      <form id="recoveryForm" hidden>
+        <p class="muted">برای بازیابی، کلید راه‌اندازی سرور و گذرواژه جدید را وارد کن. این عملیات نشست‌های قبلی مدیر را باطل می‌کند.</p>
+        <label for="recoveryToken">کلید راه‌اندازی</label>
+        <input id="recoveryToken" type="password" autocomplete="off" required>
+        <label for="recoveryUsername">نام کاربری جدید</label>
+        <input id="recoveryUsername" minlength="3" maxlength="40" autocomplete="username" required>
+        <label for="recoveryPassword">گذرواژه جدید (۱۴ تا ۱۲۸ نویسه)</label>
+        <input id="recoveryPassword" type="password" minlength="14" maxlength="128" autocomplete="new-password" required>
+        <div class="actions"><button class="primary" type="submit">بازیابی حساب مدیر</button></div>
+      </form>
     </section>
 
     <section id="dashboard" hidden>
@@ -235,6 +247,36 @@
         $("setupForm").hidden = false;
         showOnly("loginPanel");
         showNotice("حساب مدیر ساخته شد. اکنون با نام کاربری و گذرواژه خودت وارد شو.");
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+
+    $("recoveryToggle").addEventListener("click", () => {
+      $("recoveryForm").hidden = !$("recoveryForm").hidden;
+    });
+
+    $("recoveryForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideNotice();
+      const button = $("recoveryForm").querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        const result = await api("/api/admin/recover", {
+          method: "POST",
+          body: JSON.stringify({
+            token: $("recoveryToken").value,
+            username: $("recoveryUsername").value.trim(),
+            password: $("recoveryPassword").value
+          })
+        });
+        $("recoveryForm").reset();
+        $("recoveryForm").hidden = true;
+        $("loginUsername").value = result.username;
+        showNotice("گذرواژه با موفقیت بازیابی شد. برای امنیت، کلید راه‌اندازی باید اکنون از سرور غیرفعال شود؛ سپس با گذرواژه جدید وارد شو.");
       } catch (error) {
         showNotice(error.message, true);
       } finally {
