@@ -1262,6 +1262,9 @@ app.post("/api/admin/ads/:id/block", requireAdmin, async (req, res) => {
     const ad = await prisma.ad.findUnique({ where: { id: req.params.id } });
     if (!ad) return res.status(404).json({ status: "error", message: "آگهی پیدا نشد." });
     if (ad.status === "BLOCKED") return res.status(409).json({ status: "error", message: "این آگهی قبلاً مسدود شده است." });
+    if (ad.status !== "ACTIVE" || (ad.expiresAt && ad.expiresAt <= new Date())) {
+      return res.status(409).json({ status: "error", message: "فقط آگهی فعال و دارای اعتبار را می‌توان مسدود کرد؛ آگهی‌های بسته‌شده یا منقضی را در صورت نیاز حذف کن." });
+    }
     await prisma.$transaction(async (tx) => {
       await tx.ad.update({ where: { id: ad.id }, data: { status: "BLOCKED" } });
       await tx.adminAction.create({
