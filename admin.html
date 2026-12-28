@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>پنل مدیریت ردپا</title>
+  <style>
+    :root { color-scheme: light; --ink:#18211f; --muted:#66736e; --line:#dce4df; --paper:#f5f8f6; --green:#176b50; --red:#a93232; --amber:#8b6416; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:Tahoma,Arial,sans-serif; line-height:1.7; }
+    main { width:min(1100px,calc(100% - 28px)); margin:28px auto 60px; }
+    header.top { margin-bottom:22px; }
+    h1 { margin:0 0 4px; font-size:25px; }
+    h2 { margin:0 0 14px; font-size:19px; }
+    p { margin:5px 0; }
+    .muted { color:var(--muted); font-size:13px; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; margin:14px 0; box-shadow:0 5px 18px #183b2a0a; }
+    .narrow { max-width:480px; margin:30px auto; }
+    label { display:block; font-size:13px; font-weight:700; margin:12px 0 5px; }
+    input,select,textarea { width:100%; padding:12px; border:1px solid #cbd7d0; border-radius:10px; background:#fff; color:var(--ink); font:inherit; }
+    button { border:0; border-radius:10px; padding:10px 15px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; background:#e8efeb; color:#20352b; }
+    button.primary { background:var(--green); color:white; }
+    button.danger { background:#f9e9e9; color:var(--red); }
+    button.warn { background:#f8f1df; color:var(--amber); }
+    button:disabled { opacity:.55; cursor:wait; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .row > * { flex:0 0 auto; }
+    .toolbar { display:grid; grid-template-columns:minmax(160px,1fr) auto auto; gap:10px; align-items:end; }
+    .notice { padding:10px 12px; border-radius:10px; margin:12px 0; background:#eef4f0; color:#294b3a; }
+    .notice.error { background:#f9e9e9; color:var(--red); }
+    .ad-card { border:1px solid var(--line); border-radius:14px; padding:15px; margin:12px 0; display:grid; grid-template-columns:140px minmax(0,1fr); gap:15px; }
+    .ad-card img { width:100%; height:130px; object-fit:cover; border-radius:10px; background:#eef2ef; }
+    .ad-card h3 { margin:0 0 4px; font-size:17px; }
+    .meta { color:var(--muted); font-size:13px; }
+    .description { white-space:pre-wrap; overflow-wrap:anywhere; margin:9px 0; }
+    .contact { background:#f5f8f6; padding:8px 10px; border-radius:9px; font-size:13px; overflow-wrap:anywhere; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .status { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; background:#edf2ef; }
+    .status.BLOCKED { background:#f9e9e9; color:var(--red); }
+    .status.ACTIVE { background:#e5f3eb; color:var(--green); }
+    .status.EXPIRED { background:#f5f0e4; color:var(--amber); }
+    .audit-item { border-bottom:1px solid var(--line); padding:9px 0; font-size:13px; }
+    .audit-item:last-child { border-bottom:0; }
+    [hidden] { display:none !important; }
+    @media (max-width:650px) {
+      main { width:calc(100% - 20px); margin-top:16px; }
+      .panel { padding:14px; }
+      .toolbar { grid-template-columns:1fr 1fr; }
+      .toolbar select { grid-column:1 / -1; }
+      .ad-card { grid-template-columns:1fr; }
+      .ad-card img { height:190px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <h1>پنل مدیریت ردپا</h1>
+      <p class="muted">دسترسی خصوصی برای بررسی آگهی‌ها و رسیدگی به تخلف‌ها</p>
+    </header>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <section id="setupPanel" class="panel narrow" hidden>
+      <h2>راه‌اندازی مدیر اصلی</h2>
+      <p class="muted">این مرحله فقط یک‌بار انجام می‌شود. نام کاربری و گذرواژه را خودت انتخاب کن.</p>
+      <form id="setupForm">
+        <label for="setupToken">کلید راه‌اندازی یک‌بارمصرف</label>
+        <input id="setupToken" type="password" autocomplete="off" required>
+        <label for="setupUsername">نام کاربری</label>
+        <input id="setupUsername" minlength="3" maxlength="40" autocomplete="username" required>
+        <label for="setupPassword">گذرواژه (حداقل ۱۴ نویسه)</label>
+        <input id="setupPassword" type="password" minlength="14" maxlength="128" autocomplete="new-password" required>
+        <div class="actions"><button class="primary" type="submit">ساخت حساب مدیر</button></div>
+      </form>
+    </section>
+
+    <section id="loginPanel" class="panel narrow" hidden>
+      <h2>ورود مدیر</h2>
+      <form id="loginForm">
+        <label for="loginUsername">نام کاربری</label>
+        <input id="loginUsername" autocomplete="username" required>
+        <label for="loginPassword">گذرواژه</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <div class="actions"><button class="primary" type="submit">ورود امن</button></div>
+      </form>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div><h2 style="margin:0">مدیریت آگهی‌ها</h2><p class="muted">آگهی‌های فعال، بسته‌شده، منقضی و مسدودشده</p></div>
+          <div class="row"><button id="passwordToggle">تغییر گذرواژه</button><button id="logoutButton" class="danger">خروج</button></div>
+        </div>
+        <form id="passwordForm" hidden>
+          <label for="currentPassword">گذرواژه فعلی</label>
+          <input id="currentPassword" type="password" autocomplete="current-password" required>
+          <label for="newPassword">گذرواژه جدید (حداقل ۱۴ نویسه)</label>
+          <input id="newPassword" type="password" minlength="14" maxlength="128" autocomplete="new-password" required>
+          <div class="actions"><button class="primary" type="submit">ذخیره گذرواژه جدید</button></div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="toolbar">
+          <div><label for="statusFilter">نمایش وضعیت</label>
+            <select id="statusFilter">
+              <option value="ALL">همه آگهی‌ها</option>
+              <option value="ACTIVE">فعال</option>
+              <option value="BLOCKED">مسدودشده</option>
+              <option value="RESOLVED">پیداشده / بسته‌شده</option>
+              <option value="EXPIRED">منقضی</option>
+            </select>
+          </div>
+          <button id="refreshButton" class="primary">به‌روزرسانی</button>
+          <button id="auditToggle">گزارش اقدامات</button>
+        </div>
+        <p id="summary" class="muted"></p>
+        <div id="adsList"></div>
+      </div>
+
+      <section id="auditPanel" class="panel" hidden>
+        <h2>گزارش اقدامات مدیریتی</h2>
+        <div id="auditList"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const notice = $("notice");
+
+    function showNotice(message, isError = false) {
+      notice.textContent = message;
+      notice.className = isError ? "notice error" : "notice";
+      notice.hidden = false;
+    }
+
+    function hideNotice() { notice.hidden = true; }
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        cache: "no-store",
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {})
+        }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "درخواست انجام نشد.");
+      return data;
+    }
+
+    function showOnly(panelId) {
+      ["setupPanel", "loginPanel", "dashboard"].forEach((id) => { $(id).hidden = id !== panelId; });
+    }
+
+    function formatDate(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "—";
+      return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+    }
+
+    function make(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function addActionButton(container, label, className, handler) {
+      const button = make("button", className, label);
+      button.type = "button";
+      button.addEventListener("click", handler);
+      container.appendChild(button);
+    }
+
+    async function init() {
+      try {
+        const state = await api("/api/admin/setup-status");
+        if (state.setupRequired) {
+          if (state.setupAvailable) {
+            showOnly("setupPanel");
+          } else {
+            showOnly("setupPanel");
+            $("setupForm").hidden = true;
+            showNotice("راه‌اندازی مدیر هنوز در سرور پیکربندی نشده است. تنظیمات امنیتی سرور باید تکمیل شود.", true);
+          }
+          return;
+        }
+        try {
+          await api("/api/admin/session");
+          await showDashboard();
+        } catch {
+          showOnly("loginPanel");
+        }
+      } catch (error) {
+        showOnly("loginPanel");
+        showNotice(error.message, true);
+      }
+    }
+
+    $("setupForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideNotice();
+      const button = $("setupForm").querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        await api("/api/admin/setup", {
+          method: "POST",
+          body: JSON.stringify({
+            token: $("setupToken").value,
+            username: $("setupUsername").value.trim(),
+            password: $("setupPassword").value
+          })
+        });
+        $("setupForm").reset();
+        $("setupForm").hidden = false;
+        showOnly("loginPanel");
+        showNotice("حساب مدیر ساخته شد. اکنون با نام کاربری و گذرواژه خودت وارد شو.");
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideNotice();
+      const button = $("loginForm").querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        await api("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: $("loginUsername").value.trim(),
+            password: $("loginPassword").value
+          })
+        });
+        $("loginForm").reset();
+        await showDashboard();
+      } catch (error) {
+        showNotice(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    async function showDashboard() {
+      showOnly("dashboard");
+      $("passwordForm").hidden = true;
+      await loadAds();
+    }
+
+    async function loadAds() {
+      hideNotice();
+      $("adsList").replaceChildren(make("p", "muted", "در حال بارگذاری آگهی‌ها…"));
+      try {
+        const status = encodeURIComponent($("statusFilter").value);
+        const result = await api("/api/admin/ads?status=" + status + "&page=1&limit=50");
+        $("summary").textContent = "تعداد آگهی‌ها: " + result.total + " — حداکثر ۵۰ مورد در هر بار نمایش";
+        $("adsList").replaceChildren();
+        if (!result.ads.length) {
+          $("adsList").appendChild(make("p", "muted", "آگهی‌ای در این بخش وجود ندارد."));
+          return;
+        }
+        result.ads.forEach(renderAd);
+      } catch (error) {
+        $("adsList").replaceChildren();
+        showNotice(error.message, true);
+        if (error.message.includes("نشست") || error.message.includes("ورود")) {
+          showOnly("loginPanel");
+        }
+      }
+    }
+
+    function renderAd(ad) {
+      const card = make("article", "ad-card");
+      if (ad.imageUrl) {
+        const image = make("img");
+        image.src = ad.imageUrl;
+        image.alt = "تصویر آگهی";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        card.appendChild(image);
+      } else {
+        card.appendChild(make("div", "contact", "بدون تصویر"));
+      }
+
+      const content = make("div");
+      const title = make("h3", "", (ad.animalName ? ad.animalName + " — " : "") + ad.animalType);
+      content.appendChild(title);
+      const statusNames = { ACTIVE: "فعال", BLOCKED: "مسدود", RESOLVED: "پیداشده / بسته‌شده", EXPIRED: "منقضی" };
+      const typeNames = { LOST: "گمشده", FOUND: "پیداشده", SIGHTED: "مشاهده‌شده" };
+      const categoryNames = { DOG: "سگ", CAT: "گربه", BIRD: "پرنده", OTHER: "سایر" };
+      const status = make("span", "status " + ad.status, statusNames[ad.status] || ad.status);
+      content.appendChild(status);
+      content.appendChild(make("p", "meta", (typeNames[ad.adType] || ad.adType) + " · " + (categoryNames[ad.animalCategory] || ad.animalCategory) + " · " + ad.location));
+      content.appendChild(make("p", "meta", "ثبت‌کننده: " + ad.posterName + " · تاریخ ثبت: " + formatDate(ad.createdAt) + " · اعتبار تا: " + formatDate(ad.expiresAt)));
+      if (ad.description) content.appendChild(make("p", "description", ad.description));
+      const contacts = [];
+      if (ad.phone) contacts.push("تلفن: " + ad.phone);
+      if (ad.telegram) contacts.push("تلگرام: " + ad.telegram);
+      if (contacts.length) content.appendChild(make("div", "contact", contacts.join(" | ")));
+      const actions = make("div", "actions");
+      if (ad.status !== "BLOCKED") {
+        addActionButton(actions, "مسدود کردن", "warn", async () => {
+          const reason = window.prompt("دلیل مسدودسازی را بنویس (حداقل ۱۰ نویسه):");
+          if (!reason) return;
+          try {
+            await api("/api/admin/ads/" + encodeURIComponent(ad.id) + "/block", { method: "POST", body: JSON.stringify({ reason }) });
+            showNotice("آگهی مسدود شد.");
+            await loadAds();
+          } catch (error) { showNotice(error.message, true); }
+        });
+      } else {
+        addActionButton(actions, "رفع مسدودی", "primary", async () => {
+          const reason = window.prompt("دلیل رفع مسدودی را بنویس (حداقل ۱۰ نویسه):");
+          if (!reason) return;
+          try {
+            await api("/api/admin/ads/" + encodeURIComponent(ad.id) + "/restore", { method: "POST", body: JSON.stringify({ reason }) });
+            showNotice("مسدودی آگهی برداشته شد.");
+            await loadAds();
+          } catch (error) { showNotice(error.message, true); }
+        });
+      }
+      addActionButton(actions, "حذف آگهی", "danger", async () => {
+        if (!window.confirm("این آگهی برای همیشه حذف شود؟")) return;
+        const reason = window.prompt("دلیل حذف را بنویس (حداقل ۱۰ نویسه):");
+        if (!reason) return;
+        try {
+          await api("/api/admin/ads/" + encodeURIComponent(ad.id), { method: "DELETE", body: JSON.stringify({ reason }) });
+          showNotice("آگهی حذف شد.");
+          await loadAds();
+        } catch (error) { showNotice(error.message, true); }
+      });
+      content.appendChild(actions);
+      card.appendChild(content);
+      $("adsList").appendChild(card);
+    }
+
+    async function loadActions() {
+      try {
+        const result = await api("/api/admin/actions");
+        $("auditList").replaceChildren();
+        if (!result.actions.length) {
+          $("auditList").appendChild(make("p", "muted", "هنوز اقدامی ثبت نشده است."));
+          return;
+        }
+        const actionNames = { ADMIN_SETUP: "ساخت مدیر اصلی", PASSWORD_CHANGE: "تغییر گذرواژه", BLOCK: "مسدودسازی آگهی", RESTORE: "رفع مسدودی", DELETE: "حذف آگهی" };
+        result.actions.forEach((action) => {
+          const item = make("div", "audit-item");
+          item.appendChild(make("strong", "", actionNames[action.action] || action.action));
+          item.appendChild(make("p", "", "مدیر: " + action.adminUsername + " · شناسه آگهی: " + (action.adId || "—") + " · " + formatDate(action.createdAt)));
+          item.appendChild(make("p", "muted", "دلیل: " + action.reason));
+          $("auditList").appendChild(item);
+        });
+      } catch (error) { showNotice(error.message, true); }
+    }
+
+    $("statusFilter").addEventListener("change", loadAds);
+    $("refreshButton").addEventListener("click", loadAds);
+    $("auditToggle").addEventListener("click", async () => {
+      $("auditPanel").hidden = !$("auditPanel").hidden;
+      if (!$("auditPanel").hidden) await loadActions();
+    });
+    $("passwordToggle").addEventListener("click", () => {
+      $("passwordForm").hidden = !$("passwordForm").hidden;
+    });
+    $("passwordForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await api("/api/admin/password", {
+          method: "POST",
+          body: JSON.stringify({
+            currentPassword: $("currentPassword").value,
+            newPassword: $("newPassword").value
+          })
+        });
+        $("passwordForm").reset();
+        $("passwordForm").hidden = true;
+        showOnly("loginPanel");
+        showNotice("گذرواژه تغییر کرد. برای ادامه دوباره وارد شو.");
+      } catch (error) { showNotice(error.message, true); }
+    });
+    $("logoutButton").addEventListener("click", async () => {
+      try { await api("/api/admin/logout", { method: "POST" }); } catch {}
+      showOnly("loginPanel");
+      showNotice("از پنل خارج شدی.");
+    });
+
+    init();
+  </script>
+</body>
+</html>
