@@ -152,7 +152,7 @@ function requireAdminSameOrigin(req, res, next) {
   const origin = req.get("origin");
   const host = req.get("host");
   if (origin && origin !== "https://" + host) {
-    return res.status(403).json({ status: "error", message: "Cross-origin admin request rejected" });
+    return res.status(403).json({ status: "error", message: "درخواست خارج از پنل مدیریت پذیرفته نمی‌شود." });
   }
   next();
 }
@@ -161,38 +161,38 @@ async function requireAdmin(req, res, next) {
   try {
     const secret = process.env.ADMIN_SESSION_SECRET;
     if (typeof secret !== "string" || secret.length < 32) {
-      return res.status(503).json({ status: "error", message: "Admin authentication is not configured" });
+      return res.status(503).json({ status: "error", message: "ورود مدیر هنوز در سرور پیکربندی نشده است." });
     }
     const token = getRequestCookie(req, ADMIN_COOKIE_NAME);
-    if (!token) return res.status(401).json({ status: "error", message: "Admin login required" });
+    if (!token) return res.status(401).json({ status: "error", message: "برای ادامه وارد پنل مدیریت شوید." });
 
     const parts = token.split(".");
-    if (parts.length !== 2) return res.status(401).json({ status: "error", message: "Admin session is invalid" });
+    if (parts.length !== 2) return res.status(401).json({ status: "error", message: "نشست مدیریت معتبر نیست." });
 
     const expected = crypto.createHmac("sha256", secret).update(parts[0]).digest();
     const received = Buffer.from(parts[1], "base64url");
     if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
-      return res.status(401).json({ status: "error", message: "Admin session is invalid" });
+      return res.status(401).json({ status: "error", message: "نشست مدیریت معتبر نیست." });
     }
 
     const session = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
     if (!session.username || !Number.isFinite(session.iat) ||
         !Number.isFinite(session.exp) || session.exp <= Date.now()) {
-      return res.status(401).json({ status: "error", message: "Admin session has expired" });
+      return res.status(401).json({ status: "error", message: "نشست مدیریت منقضی شده است." });
     }
 
     const admin = await prisma.adminCredential.findUnique({
       where: { username: session.username }
     });
     if (!admin || session.sessionVersion !== admin.sessionVersion) {
-      return res.status(401).json({ status: "error", message: "Admin session is no longer valid" });
+      return res.status(401).json({ status: "error", message: "نشست قبلی باطل شده است." });
     }
 
     req.admin = admin;
     next();
   } catch (error) {
     console.error("Admin authentication error:", error);
-    res.status(401).json({ status: "error", message: "Admin session is invalid" });
+    res.status(401).json({ status: "error", message: "نشست مدیریت معتبر نیست." });
   }
 }
 
@@ -678,7 +678,7 @@ app.get("/api/ads", async (req, res) => {
     if (!Number.isSafeInteger(skip)) {
       return res.status(400).json({
         status: "error",
-        message: "Page number is too large"
+        message: "شماره صفحه بیش از حد بزرگ است."
       });
     }
 
@@ -740,7 +740,7 @@ async function findOwnedAd(req, res) {
     where: { id: req.params.id, ownerTokenHash: tokenHash }
   });
   if (!ad) {
-    res.status(404).json({ status: "error", message: "Ad not found or ownership token is invalid" });
+    res.status(404).json({ status: "error", message: "آگهی پیدا نشد. or ownership token is invalid" });
     return null;
   }
   return ad;
@@ -921,7 +921,7 @@ app.get("/api/ads/:id", async (req, res) => {
     if (!ad) {
       return res.status(404).json({
         status: "error",
-        message: "Ad not found"
+        message: "آگهی پیدا نشد."
       });
     }
 
@@ -993,18 +993,18 @@ app.post("/api/admin/setup", adminSetupRateLimit, async (req, res) => {
     }
     const { username, password, token } = req.body || {};
     if (!safeTextEqual(token, bootstrapToken)) {
-      return res.status(401).json({ status: "error", message: "Invalid setup token" });
+      return res.status(401).json({ status: "error", message: "کلید راه‌اندازی نادرست است." });
     }
     if (typeof username !== "string" || !/^[A-Za-z0-9._-]{3,40}$/.test(username.trim()) ||
         typeof password !== "string" || password.length < 14 || password.length > 128) {
       return res.status(400).json({
         status: "error",
-        message: "Choose a username and a password of at least 14 characters"
+        message: "نام کاربری معتبر و گذرواژه‌ای با حداقل ۱۴ نویسه انتخاب کن."
       });
     }
     const count = await prisma.adminCredential.count();
     if (count > 0) {
-      return res.status(409).json({ status: "error", message: "Initial admin setup has already been completed" });
+      return res.status(409).json({ status: "error", message: "راه‌اندازی مدیر اصلی قبلاً انجام شده است." });
     }
     const created = await prisma.$transaction(async (tx) => {
       const admin = await tx.adminCredential.create({
@@ -1026,7 +1026,7 @@ app.post("/api/admin/setup", adminSetupRateLimit, async (req, res) => {
     res.status(201).json({ status: "success", username: created.username });
   } catch (error) {
     if (error.code === "P2002") {
-      return res.status(409).json({ status: "error", message: "Admin account already exists" });
+      return res.status(409).json({ status: "error", message: "حساب مدیر از قبل وجود دارد." });
     }
     console.error("Admin setup error:", error);
     res.status(500).json({ status: "error", message: "Could not create admin account" });
@@ -1038,7 +1038,7 @@ app.post("/api/admin/login", adminLoginRateLimit, async (req, res) => {
   try {
     const secret = process.env.ADMIN_SESSION_SECRET;
     if (typeof secret !== "string" || secret.length < 32) {
-      return res.status(503).json({ status: "error", message: "Admin authentication is not configured" });
+      return res.status(503).json({ status: "error", message: "ورود مدیر هنوز در سرور پیکربندی نشده است." });
     }
     const { username, password } = req.body || {};
     if (typeof username !== "string" || typeof password !== "string" ||
@@ -1049,7 +1049,7 @@ app.post("/api/admin/login", adminLoginRateLimit, async (req, res) => {
       where: { username: username.trim() }
     });
     if (!admin || !verifyAdminPassword(password, admin.passwordHash)) {
-      return res.status(401).json({ status: "error", message: "Username or password is incorrect" });
+      return res.status(401).json({ status: "error", message: "نام کاربری یا گذرواژه نادرست است." });
     }
     setAdminCookie(res, createAdminSession(admin.username, admin.sessionVersion));
     res.json({ status: "success", username: admin.username });
@@ -1074,10 +1074,10 @@ app.post("/api/admin/password", requireAdmin, async (req, res) => {
     const { currentPassword, newPassword } = req.body || {};
     if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
         newPassword.length < 14 || newPassword.length > 128) {
-      return res.status(400).json({ status: "error", message: "New password must be at least 14 characters" });
+      return res.status(400).json({ status: "error", message: "گذرواژه جدید باید حداقل ۱۴ نویسه داشته باشد." });
     }
     if (!verifyAdminPassword(currentPassword, req.admin.passwordHash)) {
-      return res.status(401).json({ status: "error", message: "Current password is incorrect" });
+      return res.status(401).json({ status: "error", message: "گذرواژه فعلی نادرست است." });
     }
     await prisma.$transaction(async (tx) => {
       await tx.adminCredential.update({
@@ -1096,7 +1096,7 @@ app.post("/api/admin/password", requireAdmin, async (req, res) => {
       });
     });
     clearAdminCookie(res);
-    res.json({ status: "success", message: "Password changed; please log in again" });
+    res.json({ status: "success", message: "گذرواژه تغییر کرد؛ دوباره وارد شو." });
   } catch (error) {
     console.error("Admin password change error:", error);
     res.status(500).json({ status: "error", message: "Could not change password" });
@@ -1114,11 +1114,11 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
         (req.query.search !== undefined && (typeof req.query.search !== "string" || req.query.search.length > 100)) ||
         !Number.isSafeInteger(page) || page < 1 ||
         !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
-      return res.status(400).json({ status: "error", message: "Invalid admin ad filters" });
+      return res.status(400).json({ status: "error", message: "فیلترهای آگهی نامعتبرند." });
     }
     const skip = (page - 1) * limit;
     if (!Number.isSafeInteger(skip)) {
-      return res.status(400).json({ status: "error", message: "Page number is too large" });
+      return res.status(400).json({ status: "error", message: "شماره صفحه بیش از حد بزرگ است." });
     }
     const where = status === "ALL" ? {} : { status };
     if (search) {
@@ -1172,10 +1172,10 @@ app.get("/api/admin/actions", requireAdmin, async (req, res) => {
 app.post("/api/admin/ads/:id/block", requireAdmin, async (req, res) => {
   try {
     const reason = validAdminReason(req.body && req.body.reason);
-    if (!reason) return res.status(400).json({ status: "error", message: "Reason must be between 10 and 500 characters" });
+    if (!reason) return res.status(400).json({ status: "error", message: "دلیل باید بین ۱۰ تا ۵۰۰ نویسه باشد." });
     const ad = await prisma.ad.findUnique({ where: { id: req.params.id } });
-    if (!ad) return res.status(404).json({ status: "error", message: "Ad not found" });
-    if (ad.status === "BLOCKED") return res.status(409).json({ status: "error", message: "Ad is already blocked" });
+    if (!ad) return res.status(404).json({ status: "error", message: "آگهی پیدا نشد." });
+    if (ad.status === "BLOCKED") return res.status(409).json({ status: "error", message: "این آگهی قبلاً مسدود شده است." });
     await prisma.$transaction(async (tx) => {
       await tx.ad.update({ where: { id: ad.id }, data: { status: "BLOCKED" } });
       await tx.adminAction.create({
@@ -1192,10 +1192,10 @@ app.post("/api/admin/ads/:id/block", requireAdmin, async (req, res) => {
 app.post("/api/admin/ads/:id/restore", requireAdmin, async (req, res) => {
   try {
     const reason = validAdminReason(req.body && req.body.reason);
-    if (!reason) return res.status(400).json({ status: "error", message: "Reason must be between 10 and 500 characters" });
+    if (!reason) return res.status(400).json({ status: "error", message: "دلیل باید بین ۱۰ تا ۵۰۰ نویسه باشد." });
     const ad = await prisma.ad.findUnique({ where: { id: req.params.id } });
-    if (!ad) return res.status(404).json({ status: "error", message: "Ad not found" });
-    if (ad.status !== "BLOCKED") return res.status(409).json({ status: "error", message: "Ad is not blocked" });
+    if (!ad) return res.status(404).json({ status: "error", message: "آگهی پیدا نشد." });
+    if (ad.status !== "BLOCKED") return res.status(409).json({ status: "error", message: "این آگهی مسدود نیست." });
     await prisma.$transaction(async (tx) => {
       await tx.ad.update({ where: { id: ad.id }, data: { status: "ACTIVE" } });
       await tx.adminAction.create({
@@ -1212,9 +1212,9 @@ app.post("/api/admin/ads/:id/restore", requireAdmin, async (req, res) => {
 app.delete("/api/admin/ads/:id", requireAdmin, async (req, res) => {
   try {
     const reason = validAdminReason(req.body && req.body.reason);
-    if (!reason) return res.status(400).json({ status: "error", message: "Reason must be between 10 and 500 characters" });
+    if (!reason) return res.status(400).json({ status: "error", message: "دلیل باید بین ۱۰ تا ۵۰۰ نویسه باشد." });
     const ad = await prisma.ad.findUnique({ where: { id: req.params.id } });
-    if (!ad) return res.status(404).json({ status: "error", message: "Ad not found" });
+    if (!ad) return res.status(404).json({ status: "error", message: "آگهی پیدا نشد." });
     await prisma.$transaction(async (tx) => {
       await tx.adminAction.create({
         data: { adminUsername: req.admin.username, adId: ad.id, action: "DELETE", reason }
