@@ -474,7 +474,8 @@ app.get("/api/ads", async (req, res) => {
           imageUrl: true,
           location: true,
           seenAt: true,
-          createdAt: true
+          createdAt: true,
+          expiresAt: true
         }
       }),
 
