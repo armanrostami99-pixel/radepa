@@ -412,8 +412,9 @@ function render(){
  let provinceId=document.getElementById('provinceFilter').value;
  let city=document.getElementById('cityFilter').value.trim();
  let area=document.getElementById('neighborhoodFilter').value.trim();
- let knownSpecies=['گربه','سگ','پرنده'];let normalizedSpecies=x=>(x.species||'').trim().toLowerCase();
- let matches=x=>(filter==='all'||x.type===filter)&&(!sp||(sp==='سایر'?!knownSpecies.includes(normalizedSpecies(x)):normalizedSpecies(x)===sp))&&locationMatchesAd(x,provinceId,city,area)&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
+ let categoryForAd=x=>x.category||animalCategoryFromText(x.species);
+ let selectedCategory=sp==='گربه'?'CAT':sp==='سگ'?'DOG':sp==='پرنده'?'BIRD':sp==='سایر'?'OTHER':'';
+ let matches=x=>(filter==='all'||x.type===filter)&&(!sp||categoryForAd(x)===selectedCategory)&&locationMatchesAd(x,provinceId,city,area)&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
  const now=Date.now(),allEntries=entries.concat(serverEntries);
  const active=allEntries.filter(x=>x.source==='server'?(x.status!=='found'&&matches(x)):x.status!=='found'&&!isEntryExpired(x)&&matches(x));
  const inactive=entries.filter(x=>(x.status==='found'||isEntryExpired(x))&&matches(x));
@@ -453,7 +454,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||''};
+ return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||''};
 }
 async function loadServerAds(){
  const status=document.getElementById('serverStatus');
