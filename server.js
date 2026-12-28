@@ -401,12 +401,9 @@ app.get("/api/ads", async (req, res) => {
       });
     }
 
+    // Include resolved and expired records so their owners can still renew or delete them.
     const where = {
-      status: "ACTIVE",
-      OR: [
-        { expiresAt: null },
-        { expiresAt: { gt: new Date() } }
-      ]
+      status: { in: ["ACTIVE", "RESOLVED"] }
     };
 
     if (adType) {
