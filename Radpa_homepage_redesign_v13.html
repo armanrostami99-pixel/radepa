@@ -420,7 +420,7 @@ function render(){
  const inactive=entries.filter(x=>(x.status==='found'||isEntryExpired(x))&&matches(x));
  const card=function(x){
   const local=x.source!=='server',expired=local&&isEntryExpired(x),found=x.status==='found';
-  const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):0;
+  const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):(x.expiresAt?Math.max(0,Math.ceil((new Date(x.expiresAt).getTime()-now)/86400000)):0);
   const safePhoto=local?x.photo:(/^https?:\/\//i.test(x.photo||'')?x.photo:'');
   let out='<article class="listing '+(expired||found?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="عکس حیوان" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
   out+='<span class="badge '+(x.type!=='lost'?'found':'')+'">'+(x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت')+'</span>';
@@ -428,7 +428,7 @@ function render(){
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
   if(x.date)out+='<p>🕒 '+esc(x.date)+'</p>';
   out+='<details><summary>جزئیات آگهی</summary><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p></details>';
-  out+='<p style="font-size:10px">'+(local?(found?'پایان آگهی: پیدا شد':expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):'آگهی ثبت‌شده در سامانه ردپا')+'</p><div class="listing-actions">';
+  out+='<p style="font-size:10px">'+(local?(found?'پایان آگهی: پیدا شد':expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
    if(!expired&&!found)out+='<button class="mark-found" onclick="markFound('+x.id+')">حیوان پیدا شد</button>';
    if(expired||found)out+='<button class="renew" onclick="renewEntry('+x.id+')">تمدید ۳۰روزه</button>';
@@ -454,7 +454,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads?page=1&limit=50';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||''};
+ return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='FOUND'?'found':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
 async function loadServerAds(){
  const status=document.getElementById('serverStatus');
