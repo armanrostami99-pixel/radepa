@@ -487,7 +487,11 @@ async function loadServerAds(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
-  serverEntries=data.ads.map(normalizeServerAd).filter(Boolean);
+  const publicEntries=data.ads.map(normalizeServerAd).filter(Boolean);
+  const ownedEntries=(await Promise.all(Object.keys(ownerRecords).map(async id=>{try{const owned=await ownerRequest(id,'/manage','GET');return normalizeServerAd(owned.ad)}catch(e){return null}}))).filter(Boolean);
+  const byId=new Map(publicEntries.map(ad=>[ad.id,ad]));
+  ownedEntries.forEach(ad=>byId.set(ad.id,ad));
+  serverEntries=Array.from(byId.values());
   status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد. گزارش‌های محلی این دستگاه نیز جداگانه نمایش داده می‌شوند.';
   status.style.background='#eaf6f3';status.style.color='#39736c';
  }catch(error){
