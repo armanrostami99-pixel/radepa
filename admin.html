@@ -359,7 +359,7 @@
       const content = make("div");
       const title = make("h3", "", (ad.animalName ? ad.animalName + " — " : "") + ad.animalType);
       content.appendChild(title);
-      const statusNames = { ACTIVE: "فعال", BLOCKED: "مسدود", RESOLVED: "پیداشده / بسته‌شده", EXPIRED: "منقضی" };
+      const statusNames = { ACTIVE: "فعال", BLOCKED: "مسدود", RESOLVED: ad.adType === "LOST" ? "حیوان پیدا شده" : ad.adType === "SIGHTED" ? "گزارش مشاهده بسته شده" : "آگهی بسته شده", EXPIRED: "منقضی" };
       const typeNames = { LOST: "گمشده", FOUND: "پیداشده", SIGHTED: "مشاهده‌شده" };
       const categoryNames = { DOG: "سگ", CAT: "گربه", BIRD: "پرنده", OTHER: "سایر" };
       const status = make("span", "status " + ad.status, statusNames[ad.status] || ad.status);
