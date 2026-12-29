@@ -296,6 +296,16 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
 
   const unauthenticated = await request("/api/admin/ads");
   assert.equal(unauthenticated.response.status, 401);
+  assert.equal(unauthenticated.response.headers.get("cache-control"), "no-store",
+    "admin API responses must not be cached");
+
+  const missingOriginAdminRequest = await request("/api/admin/ads/" + adB.id + "/block", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({ reason: "درخواست آزمایشی بدون مبدأ معتبر" })
+  });
+  assert.equal(missingOriginAdminRequest.response.status, 403,
+    "state-changing admin requests without an Origin header must be rejected");
 
   const block = await request("/api/admin/ads/" + adB.id + "/block", {
     method: "POST",
