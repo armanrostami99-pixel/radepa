@@ -1,0 +1,199 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const { once } = require("node:events");
+
+const databaseUrl = new URL(process.env.DATABASE_URL || "http://missing");
+if (!["localhost", "127.0.0.1", "::1"].includes(databaseUrl.hostname) ||
+    databaseUrl.pathname !== "/radpa_test") {
+  throw new Error("Integration tests are allowed only against the isolated local radpa_test database.");
+}
+if (typeof process.env.ADMIN_SESSION_SECRET !== "string" ||
+    process.env.ADMIN_SESSION_SECRET.length < 32) {
+  throw new Error("A test-only ADMIN_SESSION_SECRET of at least 32 characters is required.");
+}
+
+const { app, prisma } = require("../server");
+
+let server;
+let baseUrl;
+
+function ownerToken() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function passwordHash(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return "scrypt$" + salt.toString("base64url") + "$" + hash.toString("base64url");
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(baseUrl + path, {
+    ...options,
+    headers: {
+      ...(options.body ? { "content-type": "application/json" } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const body = await response.json().catch(() => ({}));
+  return { response, body };
+}
+
+function adPayload(adType, animalType, token) {
+  return {
+    adType,
+    animalCategory: "BIRD",
+    animalType,
+    description: "آگهی آزمایشی خودکار",
+    imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+    location: "محدوده آزمایشی",
+    posterName: "آزمایش خودکار ردپا",
+    contactMethod: "PHONE",
+    phone: "09120000000",
+    ownerToken: token
+  };
+}
+
+before(async () => {
+  await prisma.$connect();
+  server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  if (server) await new Promise((resolve, reject) =>
+    server.close(error => error ? reject(error) : resolve()));
+  await prisma.adminAction.deleteMany({});
+  await prisma.ad.deleteMany({});
+  await prisma.adminCredential.deleteMany({});
+  await prisma.$disconnect();
+});
+
+test("ad creation, ownership isolation, public privacy, moderation and audit log", async () => {
+  const tokenA = ownerToken();
+  const tokenB = ownerToken();
+
+  const createdA = await request("/api/ads", {
+    method: "POST",
+    body: JSON.stringify(adPayload("LOST", "قناری آزمایشی الف", tokenA))
+  });
+  assert.equal(createdA.response.status, 201);
+  assert.equal(createdA.body.status, "success");
+  const adA = createdA.body.ad;
+
+  const createdB = await request("/api/ads", {
+    method: "POST",
+    body: JSON.stringify(adPayload("SIGHTED", "طوطی آزمایشی ب", tokenB))
+  });
+  assert.equal(createdB.response.status, 201);
+  assert.equal(createdB.body.status, "success");
+  const adB = createdB.body.ad;
+  assert.notEqual(adA.id, adB.id);
+
+  const publicDetails = await request("/api/ads/" + adA.id);
+  assert.equal(publicDetails.response.status, 200);
+  assert.equal(publicDetails.body.ad.contact.phone, "09120000000");
+  assert.equal("latitude" in publicDetails.body.ad, false);
+  assert.equal("longitude" in publicDetails.body.ad, false);
+  assert.equal("ownerTokenHash" in publicDetails.body.ad, false);
+
+  const wrongOwner = await request("/api/ads/" + adA.id + "/resolve", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenB },
+    body: "{}"
+  });
+  assert.equal(wrongOwner.response.status, 404);
+
+  const resolvedA = await request("/api/ads/" + adA.id + "/resolve", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenA },
+    body: "{}"
+  });
+  assert.equal(resolvedA.response.status, 200);
+  assert.equal(resolvedA.body.ad.status, "RESOLVED");
+
+  let storedA = await prisma.ad.findUnique({ where: { id: adA.id } });
+  let storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
+  assert.equal(storedA.status, "RESOLVED");
+  assert.equal(storedB.status, "ACTIVE", "resolving one ad must not change another ad");
+
+  const renewedB = await request("/api/ads/" + adB.id + "/renew", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenB },
+    body: "{}"
+  });
+  assert.equal(renewedB.response.status, 200);
+  assert.equal(renewedB.body.ad.status, "ACTIVE");
+
+  await prisma.adminCredential.create({
+    data: {
+      username: "ci-radpa-admin",
+      passwordHash: passwordHash("Test-Only-Password-For-CI"),
+      isPrimary: true
+    }
+  });
+
+  const login = await request("/api/admin/login", {
+    method: "POST",
+    headers: { origin: baseUrl },
+    body: JSON.stringify({
+      username: "ci-radpa-admin",
+      password: "Test-Only-Password-For-CI"
+    })
+  });
+  assert.equal(login.response.status, 200);
+  const setCookie = login.response.headers.get("set-cookie");
+  assert.ok(setCookie, "admin login must issue a session cookie");
+  const cookie = setCookie.split(";")[0];
+
+  const unauthenticated = await request("/api/admin/ads");
+  assert.equal(unauthenticated.response.status, 401);
+
+  const block = await request("/api/admin/ads/" + adB.id + "/block", {
+    method: "POST",
+    headers: { origin: baseUrl, cookie },
+    body: JSON.stringify({ reason: "آگهی آزمایشی برای بررسی مدیریت" })
+  });
+  assert.equal(block.response.status, 200);
+  storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
+  assert.equal(storedB.status, "BLOCKED");
+
+  const blockedOwnerRenew = await request("/api/ads/" + adB.id + "/renew", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenB },
+    body: "{}"
+  });
+  assert.equal(blockedOwnerRenew.response.status, 403);
+
+  const restore = await request("/api/admin/ads/" + adB.id + "/restore", {
+    method: "POST",
+    headers: { origin: baseUrl, cookie },
+    body: JSON.stringify({ reason: "رفع مسدودی آگهی آزمایشی" })
+  });
+  assert.equal(restore.response.status, 200);
+  storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
+  assert.equal(storedB.status, "ACTIVE");
+
+  const actions = await request("/api/admin/actions", { headers: { cookie } });
+  assert.equal(actions.response.status, 200);
+  assert.deepEqual(
+    actions.body.actions.filter(action => action.adId === adB.id).map(action => action.action).sort(),
+    ["BLOCK", "RESTORE"]
+  );
+
+  // Null the test image first so deletion never calls the live Cloudinary API.
+  await prisma.ad.update({ where: { id: adB.id }, data: { imageUrl: null } });
+  const remove = await request("/api/admin/ads/" + adB.id, {
+    method: "DELETE",
+    headers: { origin: baseUrl, cookie },
+    body: JSON.stringify({ reason: "حذف آگهی آزمایشی پایان تست" })
+  });
+  assert.equal(remove.response.status, 200);
+  assert.equal(await prisma.ad.findUnique({ where: { id: adB.id } }), null);
+
+  storedA = await prisma.ad.findUnique({ where: { id: adA.id } });
+  assert.ok(storedA, "moderating or deleting ad B must not alter ad A");
+  assert.equal(storedA.status, "RESOLVED");
+});
