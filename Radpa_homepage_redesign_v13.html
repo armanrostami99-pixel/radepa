@@ -224,10 +224,10 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   </div>
  </section>
  <section class="wrap section" id="neighborhood">
-  <div class="section-head"><div><h2>محله من؛ کمک از همسایه‌ها</h2><p>محدوده تقریبی محل زندگی‌ات را مشخص کن تا در نسخه آنلاین، آگهی‌های نزدیک به تو اطلاع‌رسانی شوند.</p></div></div>
+  <div class="section-head"><div><h2>محله من؛ کمک از همسایه‌ها</h2><p>شهر و محله را ذخیره کن تا آگهی‌های آنلاین گمشده در همان محدوده متنی را بررسی کنی.</p></div></div>
   <div class="feature-grid">
-   <div class="feature-panel"><h3>📍 محدوده تقریبی من</h3><p>فقط نام شهر و محله یا یک محدوده کلی ثبت می‌شود؛ آدرس خانه یا مختصات دقیق لازم نیست.</p><label>شهر</label><input id="homeCity" placeholder="مثلاً تهران"><label>محله یا محدوده تقریبی</label><input id="homeArea" placeholder="مثلاً یوسف‌آباد"><label>شعاع دریافت هشدار</label><select id="homeRadius"><option value="2">حدود ۲ کیلومتر</option><option value="5" selected>حدود ۵ کیلومتر</option><option value="10">حدود ۱۰ کیلومتر</option></select><button onclick="saveNeighborhood()">ذخیره محدوده من</button><p class="muted-note" id="neighborhoodStatus">این اطلاعات فعلاً فقط روی همین دستگاه ذخیره می‌شود.</p></div>
-   <div class="feature-panel"><h3>🔔 هشدار آگهی‌های اطراف</h3><p>وقتی حیوانی در محدوده انتخابی گم شود، ساکنان همان محدوده می‌توانند هشدار دریافت کنند. این قابلیت پس از راه‌اندازی حساب کاربری، سرور و سامانه اعلان فعال می‌شود.</p><p class="muted-note">در این نمونه آزمایشی اعلان واقعی ارسال نمی‌شود و موقعیت کاربران با یکدیگر به اشتراک گذاشته نمی‌شود.</p><button onclick="showNearbyMatches()">بررسی نمونه آگهی‌های نزدیک</button><div id="nearbyMatches" class="muted-note"></div></div>
+   <div class="feature-panel"><h3>📍 محدوده تقریبی من</h3><p>فقط نام شهر و محله یا یک محدوده کلی ثبت می‌شود؛ آدرس خانه یا مختصات دقیق لازم نیست.</p><label>شهر</label><input id="homeCity" placeholder="مثلاً تهران"><label>محله یا محدوده تقریبی</label><input id="homeArea" placeholder="مثلاً یوسف‌آباد"><p class="muted-note">تطبیق فعلاً بر اساس نام شهر و محله انجام می‌شود؛ محاسبه فاصله دقیق و اعلان خودکار هنوز فعال نیست.</p><button onclick="saveNeighborhood()">ذخیره محدوده من</button><p class="muted-note" id="neighborhoodStatus">این اطلاعات فعلاً فقط روی همین دستگاه ذخیره می‌شود.</p></div>
+   <div class="feature-panel"><h3>🔎 آگهی‌های آنلاین در محدوده من</h3><p>آگهی‌های فعال حیوانات گمشده را با نام شهر و محله‌ای که ثبت کرده‌ای بررسی کن. محدوده ذخیره‌شده فقط روی همین دستگاه می‌ماند.</p><p class="muted-note">این بررسی بر اساس متن محل آگهی است؛ موقعیت دقیق کاربران دریافت یا منتشر نمی‌شود و اعلان خودکار هنوز فعال نیست.</p><button onclick="showNearbyMatches()">بررسی آگهی‌های آنلاین</button><div id="nearbyMatches" class="muted-note"></div></div>
   </div>
  </section>
  <section class="wrap section" id="about">
@@ -612,8 +612,35 @@ function closeLocalAd(id){const x=entries.find(x=>x.id===id);if(!x)return;const 
 function renewEntry(id){const x=entries.find(x=>x.id===id);if(!x)return;x.status='active';x.resolvedAt=null;x.expiresAt=Date.now()+AD_VALIDITY_MS;save();render();alert('اعتبار آگهی برای ۳۰ روز دیگر تمدید شد.')}
 function removeEntry(id){if(confirm('این آگهی از این دستگاه حذف شود؟')){entries=entries.filter(x=>x.id!==id);save();render()}}
 
-function saveNeighborhood(){const data={city:document.getElementById('homeCity').value.trim(),area:document.getElementById('homeArea').value.trim(),radius:Number(document.getElementById('homeRadius').value)};if(!data.city||!data.area){alert('لطفاً شهر و محدوده تقریبی را وارد کن.');return}localStorage.setItem('redpa_neighborhood',JSON.stringify(data));document.getElementById('neighborhoodStatus').textContent='محدوده تقریبی روی همین دستگاه ذخیره شد؛ اعلان واقعی پس از اتصال سرور فعال می‌شود.'}
-function showNearbyMatches(){let home={};try{home=JSON.parse(localStorage.getItem('redpa_neighborhood')||'{}')}catch(e){}const out=document.getElementById('nearbyMatches');if(!home.area){out.textContent='اول محدوده تقریبی خودت را ثبت کن.';return}const found=entries.filter(x=>x.type==='lost'&&x.status==='active'&&((x.location||'').includes(home.area)||(x.location||'').includes(home.city)));out.innerHTML=found.length?'نمونه آگهی‌های هم‌محدوده: '+found.map(x=>esc(x.title)).join('، '):'فعلاً آگهی گمشده‌ای با نام شهر/محله ثبت‌شده تو پیدا نشد. این بررسی فقط روی داده‌های همین دستگاه انجام می‌شود.'}
+function saveNeighborhood(){
+ const data={city:document.getElementById('homeCity').value.trim(),area:document.getElementById('homeArea').value.trim()};
+ if(!data.city||!data.area){alert('لطفاً شهر و محدوده تقریبی را وارد کن.');return}
+ localStorage.setItem('redpa_neighborhood',JSON.stringify(data));
+ document.getElementById('neighborhoodStatus').textContent='شهر و محله فقط روی همین دستگاه ذخیره شد؛ هنگام بررسی، آگهی‌های آنلاین جست‌وجو می‌شوند.';
+}
+async function showNearbyMatches(){
+ let home={};try{home=JSON.parse(localStorage.getItem('redpa_neighborhood')||'{}')}catch(e){}
+ const out=document.getElementById('nearbyMatches');
+ if(!home.city||!home.area){out.textContent='اول شهر و محله تقریبی را وارد و ذخیره کن.';return}
+ out.textContent='در حال بررسی آگهی‌های آنلاین…';
+ const normalize=value=>String(value||'').trim().toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\u200c\\u200f\\u200e]/g,'');
+ const matchesLocation=value=>{const location=normalize(value);return location.includes(normalize(home.city))&&location.includes(normalize(home.area))};
+ const localMatches=entries.filter(x=>x.type==='lost'&&x.status==='active'&&matchesLocation(x.location));
+ let onlineMatches=[],onlineAvailable=false;
+ try{
+  const params=new URLSearchParams({adType:'LOST',city:home.city,area:home.area,page:'1',limit:'50'});
+  const response=await fetch(RADPA_API_URL+'?'+params.toString(),{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const result=await response.json();
+  if(result.status!=='success'||!Array.isArray(result.ads))throw new Error('پاسخ نامعتبر از سرور');
+  onlineMatches=result.ads.filter(ad=>ad.adType==='LOST'&&matchesLocation(ad.location));
+  onlineAvailable=true;
+ }catch(error){console.warn('Nearby online search failed:',error)}
+ const titles=Array.from(new Set([...onlineMatches.map(ad=>ad.animalName||ad.animalType||'حیوان گمشده'),...localMatches.map(ad=>ad.title||ad.species||'حیوان گمشده')])).slice(0,20);
+ out.textContent=titles.length
+  ?'آگهی‌های گمشده در محدوده متنی ثبت‌شده: '+titles.join('، ')+(onlineAvailable?'':' — اتصال آگهی‌های آنلاین فعلاً برقرار نشد؛ فقط موارد همین دستگاه نمایش داده شدند.')
+  :onlineAvailable?'فعلاً آگهی گمشده‌ای با نام شهر و محله ثبت‌شده پیدا نشد.':'دریافت آگهی‌های آنلاین ممکن نشد؛ بعداً دوباره بررسی کن.';
+}
 
 function caseFile(id){const x=entries.find(e=>e.id===id);if(!x)return;const norm=v=>(v||'').trim().toLowerCase();const candidates=entries.filter(y=>y.id!==x.id&&norm(y.species)===norm(x.species)&&norm(y.location)&&norm(x.location)&&(norm(y.location).includes(norm(x.location))||norm(x.location).includes(norm(y.location)))&&((x.type==='lost'&&['sighted','caring'].includes(y.type))||(y.type==='lost'&&['sighted','caring'].includes(x.type))));const timeline=[`پرونده: ${x.title}`,`ثبت اولیه: ${x.created||'نامشخص'}`,`وضعیت: ${x.status==='found'?'حیوان پیدا شده':x.status==='closed'?(x.type==='sighted'?'گزارش مشاهده بسته شده':'آگهی بسته شده'):isEntryExpired(x)?'منقضی':'فعال'}`,`محل تقریبی: ${x.location}`,`سرنخ‌های احتمالی: ${candidates.length}`, ...candidates.map(y=>`• ${y.type==='sighted'?'مشاهده':y.type==='caring'?'پیداشده/تحت مراقبت':'گمشده'}: ${y.title} — ${y.location}`)];alert(timeline.join('\n')+'\n\nاین تطبیق فقط آزمایشی و بر اساس شباهت نوع حیوان و محدوده متنی است؛ تطبیق هوشمند واقعی پس از اتصال سرور پیاده‌سازی می‌شود.')}
 function shareEntry(id){const x=entries.find(e=>e.id===id);if(!x)return;alert('این آگهی هنوز فقط روی همین دستگاه ذخیره شده و لینک عمومی ندارد. برای اشتراک‌گذاری با لینک، ابتدا باید آگهی به‌صورت آنلاین ثبت شود.')}
