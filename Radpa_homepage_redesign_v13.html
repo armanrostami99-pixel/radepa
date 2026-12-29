@@ -319,7 +319,8 @@ function animalCategoryFromText(value){
  const text=String(value||'').trim().toLowerCase();
  if(text.includes('سگ')||text.includes('dog'))return 'DOG';
  if(text.includes('گربه')||text.includes('cat'))return 'CAT';
- if(text.includes('پرنده')||text.includes('طوط')||text.includes('مرغ')||text.includes('bird'))return 'BIRD';
+ const birdTerms=['پرنده','یاکریم','قمری','کبوتر','قناری','مرغ عشق','عروس هلندی','فنچ','طوط','بلبل','گنجشک','کلاغ','کاسکو','پرستو','مرغابی','اردک','غاز','کبک','bird'];
+ if(birdTerms.some(term=>text.includes(term)))return 'BIRD';
  return 'OTHER';
 }
 async function submitForm(e){
@@ -438,6 +439,20 @@ async function loadIranCities(){try{const response=await fetch('./data/iran-citi
 function locationMatchesAd(ad,provinceId,cityValue,areaValue){const location=normalizeLocationText(ad.location);const city=normalizeLocationText(cityValue);const area=normalizeLocationText(areaValue);if(area&&!location.includes(area))return false;if(city&&!location.includes(city))return false;if(provinceId){const province=IRAN_PROVINCES.find(p=>String(p.id)===provinceId);if(!province)return false;const provinceName=normalizeLocationText(province.name);const provinceCityNames=iranCities.filter(c=>String(c.p)===provinceId).map(c=>normalizeLocationText(c.n));if(!location.includes(provinceName)&&!provinceCityNames.some(name=>name&&location.includes(name)))return false}return true}
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function openPhotoViewer(src){
+ if(!src)return;
+ const existing=document.getElementById('photoViewer');
+ if(existing)existing.remove();
+ const overlay=document.createElement('div');
+ overlay.id='photoViewer';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','نمایش بزرگ عکس آگهی');
+ overlay.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(12,10,8,.94);display:flex;align-items:center;justify-content:center;padding:56px 12px 18px;cursor:zoom-out';
+ const image=document.createElement('img');image.src=src;image.alt='عکس بزرگ آگهی';image.style.cssText='display:block;max-width:96vw;max-height:88vh;width:auto;height:auto;object-fit:contain;border-radius:10px;cursor:default';
+ const close=document.createElement('button');close.type='button';close.textContent='✕ بستن';close.setAttribute('aria-label','بستن عکس');close.style.cssText='position:absolute;top:14px;left:14px;border:0;border-radius:12px;padding:10px 15px;background:#fff;color:#252525;font:inherit;font-weight:800;cursor:pointer';
+ const closeViewer=()=>{overlay.remove();document.removeEventListener('keydown',onKey)};
+ const onKey=e=>{if(e.key==='Escape')closeViewer()};
+ close.addEventListener('click',closeViewer);overlay.addEventListener('click',e=>{if(e.target===overlay)closeViewer()});image.addEventListener('click',e=>e.stopPropagation());
+ overlay.append(close,image);document.body.appendChild(overlay);close.focus();document.addEventListener('keydown',onKey);
+}
 function render(){
  cleanupEntries();
  let q=document.getElementById('search').value.trim().toLowerCase();
@@ -458,7 +473,7 @@ function render(){
   const resolutionAction=x.type==='lost'?'حیوان پیدا شد':x.type==='sighted'?'بستن گزارش مشاهده':'بستن آگهی';
   const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):(x.expiresAt?Math.max(0,Math.ceil((new Date(x.expiresAt).getTime()-now)/86400000)):0);
   const safePhoto=local?x.photo:(/^https?:\/\//i.test(x.photo||'')?x.photo:'');
-  let out='<article class="listing '+(expired||resolved?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="عکس حیوان" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
+  let out='<article class="listing '+(expired||resolved?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="برای بزرگ‌نمایی عکس لمس کن" role="button" tabindex="0" style="cursor:zoom-in" onclick="openPhotoViewer(this.currentSrc||this.src)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openPhotoViewer(this.currentSrc||this.src)}" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
   out+='<span class="badge '+(x.type!=='lost'?'found':'')+'">'+(x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت')+'</span>';
   if(resolved)out+='<span class="badge found"> • وضعیت: '+resolutionLabel+'</span>';else if(blocked)out+='<span class="badge"> • آگهی مسدود شده توسط مدیریت</span>';else if(expired)out+='<span class="badge"> • آگهی منقضی شده</span>';
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
@@ -497,7 +512,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='RESOLVED'?'found':ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:ad.animalCategory||animalCategoryFromText(ad.animalType),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
+ return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='RESOLVED'?'found':ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
 async function loadServerAds(loadMore=false){
  const status=document.getElementById('serverStatus');
