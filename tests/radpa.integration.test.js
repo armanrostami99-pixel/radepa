@@ -232,6 +232,71 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
     ["BLOCK", "RESTORE"]
   );
 
+  // A blocked ad that expires while under moderation must return as EXPIRED,
+  // not become publicly active again when restored.
+  const tokenC = ownerToken();
+  const createdC = await request("/api/ads", {
+    method: "POST",
+    body: JSON.stringify(adPayload("LOST", "کبوتر آزمایشی پ", tokenC))
+  });
+  assert.equal(createdC.response.status, 201);
+  const adC = createdC.body.ad;
+
+  const blockC = await request("/api/admin/ads/" + adC.id + "/block", {
+    method: "POST",
+    headers: { origin: adminOrigin, cookie },
+    body: JSON.stringify({ reason: "آگهی سوم برای آزمون انقضا در مسدودی" })
+  });
+  assert.equal(blockC.response.status, 200);
+
+  const blockedOwnerResolve = await request("/api/ads/" + adC.id + "/resolve", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenC },
+    body: "{}"
+  });
+  assert.equal(blockedOwnerResolve.response.status, 403);
+
+  const blockedOwnerEdit = await request("/api/ads/" + adC.id, {
+    method: "PATCH",
+    headers: { "x-ad-owner-token": tokenC },
+    body: JSON.stringify({
+      adType: "LOST", animalCategory: "BIRD", animalType: "کبوتر آزمایشی",
+      imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      location: "محدوده آزمایشی", contactMethod: "PHONE", phone: "09120000000"
+    })
+  });
+  assert.equal(blockedOwnerEdit.response.status, 403);
+
+  await prisma.ad.update({
+    where: { id: adC.id },
+    data: { expiresAt: new Date(Date.now() - 60_000) }
+  });
+  const restoreC = await request("/api/admin/ads/" + adC.id + "/restore", {
+    method: "POST",
+    headers: { origin: adminOrigin, cookie },
+    body: JSON.stringify({ reason: "آزمون بازگردانی آگهی منقضی‌شده" })
+  });
+  assert.equal(restoreC.response.status, 200);
+  let storedC = await prisma.ad.findUnique({ where: { id: adC.id } });
+  assert.equal(storedC.status, "EXPIRED");
+
+  const renewedC = await request("/api/ads/" + adC.id + "/renew", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenC },
+    body: "{}"
+  });
+  assert.equal(renewedC.response.status, 200);
+  assert.equal(renewedC.body.ad.status, "ACTIVE");
+
+  // Null the test image first so deletion never calls the live Cloudinary API.
+  await prisma.ad.update({ where: { id: adC.id }, data: { imageUrl: null } });
+  const ownerDeleteC = await request("/api/ads/" + adC.id, {
+    method: "DELETE",
+    headers: { "x-ad-owner-token": tokenC }
+  });
+  assert.equal(ownerDeleteC.response.status, 200);
+  assert.equal(await prisma.ad.findUnique({ where: { id: adC.id } }), null);
+
   // Null the test image first so deletion never calls the live Cloudinary API.
   await prisma.ad.update({ where: { id: adB.id }, data: { imageUrl: null } });
   const remove = await request("/api/admin/ads/" + adB.id, {
