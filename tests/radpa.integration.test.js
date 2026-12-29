@@ -87,18 +87,36 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal(createdA.body.status, "success");
   const adA = createdA.body.ad;
 
+  const multiPhotoPayload = adPayload("SIGHTED", "طوطی آزمایشی ب", tokenB);
+  multiPhotoPayload.imageUrls = [
+    multiPhotoPayload.imageUrl,
+    "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture-2.jpg",
+    "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture-3.jpg"
+  ];
   const createdB = await request("/api/ads", {
     method: "POST",
-    body: JSON.stringify(adPayload("SIGHTED", "طوطی آزمایشی ب", tokenB))
+    body: JSON.stringify(multiPhotoPayload)
   });
   assert.equal(createdB.response.status, 201);
   assert.equal(createdB.body.status, "success");
   const adB = createdB.body.ad;
   assert.notEqual(adA.id, adB.id);
+  assert.equal(adB.imageUrls.length, 3, "new ads must retain up to three photos");
+  assert.equal(adB.imageUrl, adB.imageUrls[0], "the main image must remain the first photo");
+  const tooManyPhotos = adPayload("LOST", "پرنده آزمایشی ج", ownerToken());
+  tooManyPhotos.imageUrls = [1, 2, 3, 4].map(n =>
+    "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/too-many-" + n + ".jpg");
+  const rejectedFourPhotos = await request("/api/ads", {
+    method: "POST",
+    body: JSON.stringify(tooManyPhotos)
+  });
+  assert.equal(rejectedFourPhotos.response.status, 400, "ads with more than three photos must be rejected");
 
   const publicDetails = await request("/api/ads/" + adA.id);
   assert.equal(publicDetails.response.status, 200);
   assert.equal(publicDetails.body.ad.contact.phone, "09120000000");
+  assert.deepEqual(publicDetails.body.ad.imageUrls, [publicDetails.body.ad.imageUrl],
+    "legacy single-image ads must be exposed as a one-photo gallery");
   assert.equal("latitude" in publicDetails.body.ad, false);
   assert.equal("longitude" in publicDetails.body.ad, false);
   assert.equal("ownerTokenHash" in publicDetails.body.ad, false);
@@ -155,6 +173,10 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
       adType: "LOST", animalCategory: "BIRD", animalType: "قناری ویرایش‌شده",
       animalName: "پرنده آزمایشی", description: "ویرایش کنترل‌شده",
       imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      imageUrls: [
+        "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+        "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture-2.jpg"
+      ],
       location: "محدوده آزمایشی جدید", contactMethod: "BOTH",
       phone: "09121111111", telegram: "radpa_test_user",
       seenAt: "2026-12-20T00:00:00.000Z"
@@ -162,6 +184,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   });
   assert.equal(editedA.response.status, 200);
   assert.equal(editedA.body.ad.animalType, "قناری ویرایش‌شده");
+  assert.equal(editedA.body.ad.imageUrls.length, 2, "editing an ad must update its gallery photos");
   const editedPublicDetails = await request("/api/ads/" + adA.id);
   assert.equal(editedPublicDetails.body.ad.contact.phone, "09121111111");
   assert.equal(editedPublicDetails.body.ad.contact.telegram, "radpa_test_user");
