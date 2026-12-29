@@ -520,7 +520,7 @@ function render(){
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
   if(x.date){const displayDate=local?x.date:(Number.isNaN(new Date(x.date).getTime())?x.date:new Date(x.date).toLocaleDateString('fa-IR',{timeZone:'UTC'}));out+='<p>🕒 '+esc(displayDate)+'</p>'}
   out+='<details class="listing-more"><summary>اطلاعات و راه ارتباط</summary><div class="listing-more-body"><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p>';
-  if(galleryPhotos.length>1)out+='<div class="ad-gallery" aria-label="گالری عکس‌های تکمیلی">'+galleryPhotos.map((url,index)=>'<button type="button" aria-label="نمایش عکس '+(index+1)+' از '+galleryPhotos.length+'" onclick="openPhotoViewer('+galleryArg+','+index+')"><img src="'+esc(url)+'" alt="عکس تکمیلی '+(index+1)+'"></button>').join('')+'</div>';
+  if(galleryPhotos.length>1)out+='<div class="ad-gallery" aria-label="گالری عکس‌های تکمیلی">'+galleryPhotos.slice(1).map((url,index)=>'<button type="button" aria-label="نمایش عکس تکمیلی '+(index+1)+'" onclick="openPhotoViewer('+galleryArg+','+(index+1)+')"><img src="'+esc(url)+'" alt="عکس تکمیلی '+(index+1)+'"></button>').join('')+'</div>';
   out+='<p class="listing-validity">'+(local?(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
    if(!expired&&!resolved)out+='<button class="mark-found" onclick="closeLocalAd('+x.id+')">'+resolutionAction+'</button>';
