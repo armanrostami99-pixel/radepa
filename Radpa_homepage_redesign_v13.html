@@ -309,8 +309,11 @@ try{entries=JSON.parse(localStorage.getItem('redpa_entries')||'[]')}catch(e){ent
 const AD_VALIDITY_MS=30*24*60*60*1000, AD_GRACE_MS=15*24*60*60*1000;
 function entryCreatedAt(x){const n=Number(x.createdAt||x.id);return Number.isFinite(n)&&n>0?n:Date.now()}
 function entryExpiresAt(x){return Number(x.expiresAt)||entryCreatedAt(x)+AD_VALIDITY_MS}
-function isEntryExpired(x,now=Date.now()){return x.status!=='found'&&entryExpiresAt(x)<=now}
-function cleanupEntries(){const now=Date.now(),before=entries.length;entries=entries.filter(x=>{const end=x.status==='found'?(Number(x.resolvedAt)||now):entryExpiresAt(x);return now<end+AD_GRACE_MS});if(entries.length!==before)save()}
+function isEntryResolved(x){return x.status==='found'||x.status==='closed'}
+function isEntryExpired(x,now=Date.now()){return !isEntryResolved(x)&&entryExpiresAt(x)<=now}
+function cleanupEntries(){const now=Date.now(),before=entries.length;entries=entries.filter(x=>{const end=isEntryResolved(x)?(Number(x.resolvedAt)||now):entryExpiresAt(x);return now<end+AD_GRACE_MS});if(entries.length!==before)save()}
+const migratedClosedEntries=entries.filter(x=>x.status==='found'&&x.type!=='lost');
+if(migratedClosedEntries.length){migratedClosedEntries.forEach(x=>{x.status='closed'});save()}
 cleanupEntries();
 function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries));return true}catch(e){alert('فضای ذخیره‌سازی مرورگر کافی نیست. یک یا چند آگهی قدیمی را حذف کن و دوباره تلاش کن.');return false}}
 function updateDateLabel(t){const labels={lost:'تاریخ گم‌شدن',caring:'تاریخ پیدا شدن',sighted:'تاریخ مشاهده'};const label=labels[t]||'تاریخ رویداد';document.getElementById('dateLabel').textContent=label;document.getElementById('date').setAttribute('aria-label',label+' به شمسی')}
@@ -508,10 +511,10 @@ function render(){
  let matches=x=>(filter==='all'||x.type===filter)&&(!sp||categoryForAd(x)===selectedCategory)&&locationMatchesAd(x,provinceId,city,area)&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
  const now=Date.now(),allEntries=entries.concat(serverEntries);
  const isExpired=x=>x.source==='server'?(x.status==='expired'||Boolean(x.expiresAt&&new Date(x.expiresAt).getTime()<=now)):isEntryExpired(x);
- const active=allEntries.filter(x=>!['found','blocked'].includes(x.status)&&!isExpired(x)&&matches(x));
- const inactive=allEntries.filter(x=>(['found','blocked'].includes(x.status)||isExpired(x))&&matches(x));
+ const active=allEntries.filter(x=>!['found','closed','blocked'].includes(x.status)&&!isExpired(x)&&matches(x));
+ const inactive=allEntries.filter(x=>(['found','closed','blocked'].includes(x.status)||isExpired(x))&&matches(x));
  const card=function(x){
-  const local=x.source!=='server',expired=isExpired(x),resolved=x.status==='found',blocked=x.status==='blocked';
+  const local=x.source!=='server',expired=isExpired(x),resolved=isEntryResolved(x),blocked=x.status==='blocked';
   const resolutionLabel=x.type==='lost'?'حیوان پیدا شد':x.type==='sighted'?'گزارش مشاهده بسته شد':'آگهی بسته شد';
   const resolutionAction=x.type==='lost'?'حیوان پیدا شد':x.type==='sighted'?'بستن گزارش مشاهده':'بستن آگهی';
   const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):(x.expiresAt?Math.max(0,Math.ceil((new Date(x.expiresAt).getTime()-now)/86400000)):0);
@@ -538,7 +541,7 @@ function render(){
  let el=document.getElementById('list');
  el.innerHTML=active.length?active.map(card).join(''):(allEntries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
  let old=document.getElementById('inactiveListings');if(!old){old=document.createElement('div');old.id='inactiveListings';old.className='wrap';old.style.marginTop='18px';document.getElementById('listings').appendChild(old)}
- old.innerHTML=inactive.length?'<h3 class="expired-heading">آگهی‌های غیرفعال و پیدا‌شده</h3><div class="list">'+inactive.map(card).join('')+'</div>':'';
+ old.innerHTML=inactive.length?'<h3 class="expired-heading">آگهی‌های غیرفعال، بسته‌شده و پیدا‌شده</h3><div class="list">'+inactive.map(card).join('')+'</div>':'';
  let more=document.getElementById('loadMoreAds');
  if(!more){more=document.createElement('button');more.id='loadMoreAds';more.type='button';more.className='btn btn-orange';more.style.cssText='display:block;margin:20px auto 4px;min-width:190px';more.onclick=()=>loadServerAds(true);document.querySelector('#listings .panel').appendChild(more)}
  more.hidden=!serverHasMore;
@@ -558,7 +561,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),photos:Array.isArray(ad.imageUrls)&&ad.imageUrls.length?ad.imageUrls.slice(0,3):(ad.imageUrl?[ad.imageUrl]:[]),type:type,status:ad.status==='RESOLVED'?'found':ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
+ return {source:'server',id:String(ad.id||''),photos:Array.isArray(ad.imageUrls)&&ad.imageUrls.length?ad.imageUrls.slice(0,3):(ad.imageUrl?[ad.imageUrl]:[]),type:type,status:ad.status==='RESOLVED'?(type==='lost'?'found':'closed'):ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
 async function loadServerAds(loadMore=false){
  const status=document.getElementById('serverStatus');
@@ -604,14 +607,14 @@ async function loadServerAds(loadMore=false){
  }
 }
 async function manageServerAd(id,action){const ad=serverEntries.find(x=>String(x.id)===String(id));const resolutionLabel=ad?.type==='lost'?'حیوان پیدا شد':ad?.type==='sighted'?'گزارش مشاهده بسته شد':'آگهی بسته شد';const resolutionAction=ad?.type==='lost'?'حیوان پیدا‌شده علامت‌گذاری شود؟':ad?.type==='sighted'?'گزارش مشاهده بسته شود؟':'این آگهی بسته شود؟';const labels={resolve:resolutionAction,renew:'اعتبار آگهی برای ۳۰ روز تمدید شود؟',delete:'این آگهی برای همه کاربران حذف شود؟'};if(!confirm(labels[action]||'ادامه می‌دهی؟'))return;try{if(action==='delete'){await ownerRequest(id,'','DELETE');delete ownerRecords[String(id)];saveOwnerRecords()}else await ownerRequest(id,action==='resolve'?'/resolve':'/renew','POST',{});await loadServerAds();alert(action==='delete'?'آگهی حذف شد.':action==='renew'?'اعتبار آگهی ۳۰ روز تمدید شد.':'وضعیت آگهی به «'+resolutionLabel+'» تغییر کرد.')}catch(e){alert('عملیات انجام نشد: '+(e.message==='owner-token-missing'?'کلید مدیریت روی این دستگاه موجود نیست.':e.message))}}
-function closeLocalAd(id){const x=entries.find(x=>x.id===id);if(!x)return;const label=x.type==='lost'?'حیوان پیدا شد':x.type==='sighted'?'گزارش مشاهده بسته شد':'آگهی بسته شد';if(confirm('وضعیت این مورد به «'+label+'» تغییر کند و از آگهی‌های فعال خارج شود؟')){x.status='found';x.resolvedAt=Date.now();save();render()}}
+function closeLocalAd(id){const x=entries.find(x=>x.id===id);if(!x)return;const label=x.type==='lost'?'حیوان پیدا شد':x.type==='sighted'?'گزارش مشاهده بسته شد':'آگهی بسته شد';if(confirm('وضعیت این مورد به «'+label+'» تغییر کند و از آگهی‌های فعال خارج شود؟')){x.status=x.type==='lost'?'found':'closed';x.resolvedAt=Date.now();save();render()}}
 function renewEntry(id){const x=entries.find(x=>x.id===id);if(!x)return;x.status='active';x.resolvedAt=null;x.expiresAt=Date.now()+AD_VALIDITY_MS;save();render();alert('اعتبار آگهی برای ۳۰ روز دیگر تمدید شد.')}
 function removeEntry(id){if(confirm('این آگهی از این دستگاه حذف شود؟')){entries=entries.filter(x=>x.id!==id);save();render()}}
 
 function saveNeighborhood(){const data={city:document.getElementById('homeCity').value.trim(),area:document.getElementById('homeArea').value.trim(),radius:Number(document.getElementById('homeRadius').value)};if(!data.city||!data.area){alert('لطفاً شهر و محدوده تقریبی را وارد کن.');return}localStorage.setItem('redpa_neighborhood',JSON.stringify(data));document.getElementById('neighborhoodStatus').textContent='محدوده تقریبی روی همین دستگاه ذخیره شد؛ اعلان واقعی پس از اتصال سرور فعال می‌شود.'}
 function showNearbyMatches(){let home={};try{home=JSON.parse(localStorage.getItem('redpa_neighborhood')||'{}')}catch(e){}const out=document.getElementById('nearbyMatches');if(!home.area){out.textContent='اول محدوده تقریبی خودت را ثبت کن.';return}const found=entries.filter(x=>x.type==='lost'&&x.status==='active'&&((x.location||'').includes(home.area)||(x.location||'').includes(home.city)));out.innerHTML=found.length?'نمونه آگهی‌های هم‌محدوده: '+found.map(x=>esc(x.title)).join('، '):'فعلاً آگهی گمشده‌ای با نام شهر/محله ثبت‌شده تو پیدا نشد. این بررسی فقط روی داده‌های همین دستگاه انجام می‌شود.'}
 
-function caseFile(id){const x=entries.find(e=>e.id===id);if(!x)return;const norm=v=>(v||'').trim().toLowerCase();const candidates=entries.filter(y=>y.id!==x.id&&norm(y.species)===norm(x.species)&&norm(y.location)&&norm(x.location)&&(norm(y.location).includes(norm(x.location))||norm(x.location).includes(norm(y.location)))&&((x.type==='lost'&&['sighted','caring'].includes(y.type))||(y.type==='lost'&&['sighted','caring'].includes(x.type))));const timeline=[`پرونده: ${x.title}`,`ثبت اولیه: ${x.created||'نامشخص'}`,`وضعیت: ${x.status==='found'?'حیوان پیدا شده':isEntryExpired(x)?'منقضی':'فعال'}`,`محل تقریبی: ${x.location}`,`سرنخ‌های احتمالی: ${candidates.length}`, ...candidates.map(y=>`• ${y.type==='sighted'?'مشاهده':y.type==='caring'?'پیداشده/تحت مراقبت':'گمشده'}: ${y.title} — ${y.location}`)];alert(timeline.join('\n')+'\n\nاین تطبیق فقط آزمایشی و بر اساس شباهت نوع حیوان و محدوده متنی است؛ تطبیق هوشمند واقعی پس از اتصال سرور پیاده‌سازی می‌شود.')}
+function caseFile(id){const x=entries.find(e=>e.id===id);if(!x)return;const norm=v=>(v||'').trim().toLowerCase();const candidates=entries.filter(y=>y.id!==x.id&&norm(y.species)===norm(x.species)&&norm(y.location)&&norm(x.location)&&(norm(y.location).includes(norm(x.location))||norm(x.location).includes(norm(y.location)))&&((x.type==='lost'&&['sighted','caring'].includes(y.type))||(y.type==='lost'&&['sighted','caring'].includes(x.type))));const timeline=[`پرونده: ${x.title}`,`ثبت اولیه: ${x.created||'نامشخص'}`,`وضعیت: ${x.status==='found'?'حیوان پیدا شده':x.status==='closed'?(x.type==='sighted'?'گزارش مشاهده بسته شده':'آگهی بسته شده'):isEntryExpired(x)?'منقضی':'فعال'}`,`محل تقریبی: ${x.location}`,`سرنخ‌های احتمالی: ${candidates.length}`, ...candidates.map(y=>`• ${y.type==='sighted'?'مشاهده':y.type==='caring'?'پیداشده/تحت مراقبت':'گمشده'}: ${y.title} — ${y.location}`)];alert(timeline.join('\n')+'\n\nاین تطبیق فقط آزمایشی و بر اساس شباهت نوع حیوان و محدوده متنی است؛ تطبیق هوشمند واقعی پس از اتصال سرور پیاده‌سازی می‌شود.')}
 function shareEntry(id){const x=entries.find(e=>e.id===id);if(!x)return;alert('این آگهی هنوز فقط روی همین دستگاه ذخیره شده و لینک عمومی ندارد. برای اشتراک‌گذاری با لینک، ابتدا باید آگهی به‌صورت آنلاین ثبت شود.')}
 function openServerAd(id){const url='https://armanrostami99-pixel.github.io/radepa/ad.html?id='+encodeURIComponent(id);window.open(url,'_blank','noopener,noreferrer')}
 async function shareServerAd(id){const x=serverEntries.find(e=>String(e.id)===String(id));if(!x)return;const url='https://armanrostami99-pixel.github.io/radepa/ad.html?id='+encodeURIComponent(id);const text=`${x.title} | ${x.species} | ${x.location}\nاطلاعات بیشتر در ردپا:`;try{if(navigator.share){await navigator.share({title:x.title,text,url})}else if(navigator.clipboard){await navigator.clipboard.writeText(text+'\n'+url);alert('متن و لینک آگهی کپی شد.')}else alert(text+'\n'+url)}catch(error){if(error&&error.name!=='AbortError')alert('اشتراک‌گذاری انجام نشد. لینک آگهی: '+url)}}
