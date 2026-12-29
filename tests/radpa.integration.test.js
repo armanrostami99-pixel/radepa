@@ -212,7 +212,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
     method: "PATCH",
     headers: { "x-ad-owner-token": tokenA },
     body: JSON.stringify({
-      adType: "LOST", animalCategory: "BIRD", animalType: "قناری ویرایش‌شده",
+      adType: "LOST", animalCategory: "OTHER", animalType: "قناری ویرایش‌شده",
       animalName: "پرنده آزمایشی", description: "ویرایش کنترل‌شده",
       imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
       imageUrls: [
@@ -226,6 +226,8 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   });
   assert.equal(editedA.response.status, 200);
   assert.equal(editedA.body.ad.animalType, "قناری ویرایش‌شده");
+  assert.equal(editedA.body.ad.animalCategory, "BIRD",
+    "editing an ad with a known bird species must normalize OTHER to BIRD");
   assert.equal(editedA.body.ad.imageUrls.length, 2, "editing an ad must update its gallery photos");
   const editedPublicDetails = await request("/api/ads/" + adA.id);
   assert.equal(editedPublicDetails.body.ad.contact.phone, "09121111111");
