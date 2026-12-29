@@ -79,12 +79,16 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   const tokenA = ownerToken();
   const tokenB = ownerToken();
 
+  const miscategorizedBirdPayload = adPayload("LOST", "یاکریم آزمایشی الف", tokenA);
+  miscategorizedBirdPayload.animalCategory = "OTHER";
   const createdA = await request("/api/ads", {
     method: "POST",
-    body: JSON.stringify(adPayload("LOST", "قناری آزمایشی الف", tokenA))
+    body: JSON.stringify(miscategorizedBirdPayload)
   });
   assert.equal(createdA.response.status, 201);
   assert.equal(createdA.body.status, "success");
+  assert.equal(createdA.body.ad.animalCategory, "BIRD",
+    "known bird species must be stored in the BIRD category even when OTHER was selected");
   const adA = createdA.body.ad;
 
   const multiPhotoPayload = adPayload("SIGHTED", "طوطی آزمایشی ب", tokenB);
