@@ -472,7 +472,7 @@ function render(){
    if(!expired&&!resolved)out+='<button class="renew" onclick="openForm(\''+x.type+'\','+x.id+')">ویرایش</button><button class="renew" onclick="makePoster('+x.id+')">ساخت پوستر</button><button class="renew" onclick="shareEntry('+x.id+')">اشتراک‌گذاری</button><button class="renew" onclick="caseFile('+x.id+')">پرونده و سرنخ‌ها</button>';
   }else{if(ownerRecords[String(x.id)]){if(!blocked&&!resolved&&!expired)out+='<button class="mark-found" onclick="manageServerAd(\''+esc(x.id)+'\',\'resolve\')">'+resolutionAction+'</button>';if(!blocked&&(resolved||expired))out+='<button class="renew" onclick="manageServerAd(\''+esc(x.id)+'\',\'renew\')">تمدید ۳۰روزه</button>';out+='<button class="remove" onclick="manageServerAd(\''+esc(x.id)+'\',\'delete\')">حذف آگهی</button>';if(!resolved&&!blocked)out+='<button class="renew" onclick="openForm(\''+x.type+'\',\''+esc(x.id)+'\')">ویرایش</button>';}if(!blocked&&!resolved&&!expired){out+='<button class="renew" onclick="openServerAd(\''+esc(x.id)+'\')">جزئیات و راه ارتباط</button>';out+='<button class="renew" onclick="shareServerAd(\''+esc(x.id)+'\')">اشتراک‌گذاری</button>';}if(!ownerRecords[String(x.id)])out+='<span class="muted-note">مدیریت این آگهی فقط از دستگاه ثبت‌کننده ممکن است.</span>';}
   out+='</div></details>';
-  return out+'</div></div></article>';
+  return out+'</div></article>';
  };
  let el=document.getElementById('list');
  el.innerHTML=active.length?active.map(card).join(''):(allEntries.length?'<div class="empty">در آگهی‌های فعال، موردی با این فیلترها پیدا نشد.</div>':'<div class="empty">هنوز آگهی‌ای ثبت نشده است.<br>با ثبت اولین آگهی شروع کنیم 🐾</div>');
