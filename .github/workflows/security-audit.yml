@@ -7,6 +7,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "server.js"
+      - "tests/**"
       - "admin.html"
       - "Radpa_homepage_redesign_v13.html"
       - "ad.html"
@@ -20,6 +21,24 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: radpa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d radpa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/radpa_test?schema=public
+      ADMIN_SESSION_SECRET: ci-only-session-secret-that-is-never-used-in-production
+      NODE_ENV: test
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,8 +52,10 @@ jobs:
         run: node --check server.js
       - name: Validate Prisma schema
         run: npx prisma validate
-        env:
-          DATABASE_URL: postgresql://radpa:radpa@localhost:5432/radpa
+      - name: Prepare isolated integration-test database
+        run: npx prisma db push --skip-generate
+      - name: Run backend integration tests
+        run: npm test
       - name: Check frontend and admin page JavaScript syntax
         run: |
           node <<'NODE'
