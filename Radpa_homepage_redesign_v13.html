@@ -361,7 +361,7 @@ function animalCategoryFromText(value){
 }
 async function submitForm(e){
  e.preventDefault();
- const file=document.getElementById('photo').files[0];
+ const fileItems=photoItems.slice();
  const button=document.querySelector('#form button[type="submit"]');
  button.disabled=true;button.textContent='در حال ارسال آگهی…';
  try{
@@ -379,34 +379,33 @@ async function submitForm(e){
   if(serverPrevious){
    const ownerToken=ownerRecords[String(editingId)]?.token;
    if(!ownerToken)throw new Error('owner-token-missing');
-   let imageUrl=serverPrevious.photo;
-   if(file)imageUrl=await uploadAdPhoto(file);
+   if(!fileItems.length)throw new Error("photo-required");
+   const imageUrls=await uploadAdPhotos(fileItems);const imageUrl=imageUrls[0];
    const dateISO=jalaliDateToISO();
    const species=document.getElementById('species').value.trim();
    const features=document.getElementById('features').value.trim();
    const description=[features,document.getElementById('desc').value.trim()].filter(Boolean).join('\n\n');
-   const payload={adType:type==='lost'?'LOST':type==='sighted'?'SIGHTED':'FOUND',animalCategory:selectedCategory,animalType:species,animalName:document.getElementById('title').value.trim(),description,imageUrl,location:document.getElementById('location').value.trim(),seenAt:dateISO,contactMethod:method,phone,telegram};
+   const payload={adType:type==='lost'?'LOST':type==='sighted'?'SIGHTED':'FOUND',animalCategory:selectedCategory,animalType:species,animalName:document.getElementById('title').value.trim(),description,imageUrl,imageUrls,location:document.getElementById('location').value.trim(),seenAt:dateISO,contactMethod:method,phone,telegram};
    await ownerRequest(editingId,'','PATCH',payload);
    ownerRecords[String(editingId)].fields={title:payload.animalName,species,category:selectedCategory,features,location:payload.location,date:document.getElementById('date').dataset.jalali||'',phone,telegram,desc:document.getElementById('desc').value.trim(),contactMethod:method};saveOwnerRecords();
    await loadServerAds();closeForm();editingId=null;editingSource=null;alert('آگهی آنلاین با موفقیت ویرایش شد.');return;
   }
   if(previous){
-   let photo='';
-   if(file){if(!file.type.startsWith('image/'))throw new Error('photo-type');photo=await compressPhoto(file)}
-   else if(previous)photo=previous.photo||'';
-   if(!photo)throw new Error('photo-required');
+   if(!fileItems.length)throw new Error("photo-required");
+   const photos=[];for(const item of fileItems)photos.push(item.kind==="existing"?item.url:await compressPhoto(item.file));
+   const photo=photos[0];
    const now=Date.now();
-   const entry={...(previous||{}),category:selectedCategory,id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,phone,telegram,contactMethod:method,desc:document.getElementById('desc').value,photo,created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};
+   const entry={...(previous||{}),category:selectedCategory,id:previous?previous.id:now,createdAt:previous?entryCreatedAt(previous):now,expiresAt:previous?entryExpiresAt(previous):now+AD_VALIDITY_MS,status:previous?previous.status:'active',resolvedAt:previous?previous.resolvedAt:null,type,title:document.getElementById('title').value,species:document.getElementById('species').value,features:document.getElementById('features').value,location:document.getElementById('location').value,date:document.getElementById('date').value,phone,telegram,contactMethod:method,desc:document.getElementById('desc').value,photo,photos,created:previous?previous.created:new Date().toLocaleDateString('fa-IR')};
    if(previous){const idx=entries.findIndex(x=>x.id===editingId);entries[idx]=entry}else entries.unshift(entry);
    if(!save())return;
    render();closeForm();editingId=null;
    alert(type==='sighted'?'گزارش مشاهده روی همین دستگاه ذخیره شد؛ اتصال آنلاین این نوع گزارش هنوز آماده نیست.':'ویرایش آگهی محلی ذخیره شد.');
    return;
   }
-  if(!file)throw new Error('photo-required');
+  if(!fileItems.length)throw new Error('photo-required');
   if(!canStoreOwnerToken())throw new Error('owner-storage-unavailable');
   const dateISO=jalaliDateToISO();
-  const imageUrl=await uploadAdPhoto(file);
+  const imageUrls=await uploadAdPhotos(fileItems);const imageUrl=imageUrls[0];
   button.textContent='در حال ثبت آگهی…';
   const species=document.getElementById('species').value.trim();
   const features=document.getElementById('features').value.trim();
@@ -418,6 +417,7 @@ async function submitForm(e){
    animalName:document.getElementById('title').value.trim(),
    description,
    imageUrl,
+   imageUrls,
    location:document.getElementById('location').value.trim(),
    seenAt:dateISO,
    posterName:'کاربر ردپا',
@@ -548,7 +548,7 @@ const RADPA_API_URL='https://radpa-server.onrender.com/api/ads';
 function normalizeServerAd(ad){
  const type=ad.adType==='LOST'?'lost':ad.adType==='FOUND'?'caring':ad.adType==='SIGHTED'?'sighted':null;
  if(!type)return null;
- return {source:'server',id:String(ad.id||''),type:type,status:ad.status==='RESOLVED'?'found':ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
+ return {source:'server',id:String(ad.id||''),photos:Array.isArray(ad.imageUrls)&&ad.imageUrls.length?ad.imageUrls.slice(0,3):(ad.imageUrl?[ad.imageUrl]:[]),type:type,status:ad.status==='RESOLVED'?'found':ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
 async function loadServerAds(loadMore=false){
  const status=document.getElementById('serverStatus');
