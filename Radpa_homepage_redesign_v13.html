@@ -590,7 +590,7 @@ async function loadServerAds(loadMore=false){
   if(areaText)params.set('area',areaText);
   if(categoryMap[speciesFilter])params.set('animalCategory',categoryMap[speciesFilter]);
   if(adTypeMap[filter])params.set('adType',adTypeMap[filter]);
-  const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',headers:{'Accept':'application/json'}});
+  const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',cache:'no-store',headers:{'Accept':'application/json','Cache-Control':'no-cache'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
