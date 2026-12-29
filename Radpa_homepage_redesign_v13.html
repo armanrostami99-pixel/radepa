@@ -520,14 +520,15 @@ function render(){
   const remaining=local?Math.max(0,Math.ceil((entryExpiresAt(x)-now)/86400000)):(x.expiresAt?Math.max(0,Math.ceil((new Date(x.expiresAt).getTime()-now)/86400000)):0);
   const safePhoto=local?x.photo:(/^https?:\/\//i.test(x.photo||'')?x.photo:'');
   const galleryPhotos=(Array.isArray(x.photos)&&x.photos.length?x.photos:(x.photo?[x.photo]:[safePhoto])).filter(Boolean).slice(0,3);
-  const galleryArg='['+galleryPhotos.map(url=>"'"+url+"'").join(',')+']';
-  let out='<article class="listing '+(expired||resolved?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="برای بزرگ‌نمایی عکس لمس کن" role="button" tabindex="0" style="cursor:zoom-in" onclick="openPhotoViewer('+galleryArg+',0)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openPhotoViewer('+galleryArg+',0)}" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
+  const galleryArg='['+galleryPhotos.map(url=>JSON.stringify(url).replace(/</g,'\\u003c')).join(',')+']';
+  const galleryAttr=esc(galleryArg);
+  let out='<article class="listing '+(expired||resolved?'expired':'')+'"><img src="'+esc(safePhoto||'https://images.unsplash.com/photo-1573865530572-1b6b4b1c7a6c?auto=format&fit=crop&w=600&q=60')+'" alt="برای بزرگ‌نمایی عکس لمس کن" role="button" tabindex="0" style="cursor:zoom-in" onclick="openPhotoViewer('+galleryAttr+',0)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openPhotoViewer('+galleryAttr+',0)}" onerror="this.src=\'https://placehold.co/600x400?text=Pet\'"><div class="listing-body">';
   out+='<span class="badge '+(x.type!=='lost'?'found':'')+'">'+(x.type==='lost'?'حیوان گمشده':x.type==='sighted'?'حیوان مشاهده‌شده':'پیداشده و تحت مراقبت')+'</span>';
   if(resolved)out+='<span class="badge found"> • وضعیت: '+resolutionLabel+'</span>';else if(blocked)out+='<span class="badge"> • آگهی مسدود شده توسط مدیریت</span>';else if(expired)out+='<span class="badge"> • آگهی منقضی شده</span>';
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
   if(x.date){const displayDate=local?x.date:(Number.isNaN(new Date(x.date).getTime())?x.date:new Date(x.date).toLocaleDateString('fa-IR',{timeZone:'UTC'}));out+='<p>🕒 '+esc(displayDate)+'</p>'}
   out+='<details class="listing-more"><summary>اطلاعات و راه ارتباط</summary><div class="listing-more-body"><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p>';
-  if(galleryPhotos.length>1)out+='<div class="ad-gallery" aria-label="گالری عکس‌های تکمیلی">'+galleryPhotos.slice(1).map((url,index)=>'<button type="button" aria-label="نمایش عکس تکمیلی '+(index+1)+'" onclick="openPhotoViewer('+galleryArg+','+(index+1)+')"><img src="'+esc(url)+'" alt="عکس تکمیلی '+(index+1)+'"></button>').join('')+'</div>';
+  if(galleryPhotos.length>1)out+='<div class="ad-gallery" aria-label="گالری عکس‌های تکمیلی">'+galleryPhotos.slice(1).map((url,index)=>'<button type="button" aria-label="نمایش عکس تکمیلی '+(index+1)+'" onclick="openPhotoViewer('+galleryAttr+','+(index+1)+')"><img src="'+esc(url)+'" alt="عکس تکمیلی '+(index+1)+'"></button>').join('')+'</div>';
   out+='<p class="listing-validity">'+(local?(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
    if(!expired&&!resolved)out+='<button class="mark-found" onclick="closeLocalAd('+x.id+')">'+resolutionAction+'</button>';
