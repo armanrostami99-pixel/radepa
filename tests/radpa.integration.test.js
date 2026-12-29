@@ -137,6 +137,27 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   });
   assert.equal(wrongOwner.response.status, 404);
 
+  const dogImage = "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-dog.jpg";
+  const dogAd = await prisma.ad.create({
+    data: {
+      adType: "LOST", status: "ACTIVE", animalCategory: "DOG",
+      animalType: "سگ آزمایشی", description: "آگهی آزمایشی برای فیلتر ترکیبی",
+      imageUrl: dogImage, imageUrls: [dogImage], location: "تهران - محدوده آزمایشی",
+      posterName: "آزمایش خودکار ردپا", contactMethod: "PHONE",
+      phone: "09120000000", expiresAt: new Date(Date.now() + 86400000)
+    }
+  });
+  const combinedBirdSearch = await request("/api/ads?animalCategory=BIRD&search=آزمایشی&page=1&limit=50");
+  assert.equal(combinedBirdSearch.response.status, 200);
+  assert.ok(combinedBirdSearch.body.ads.some(ad => ad.id === adB.id),
+    "bird results must remain when a search filter is also applied");
+  assert.ok(!combinedBirdSearch.body.ads.some(ad => ad.id === dogAd.id),
+    "combined bird and search filters must not leak non-bird ads");
+  const combinedBirdCity = await request("/api/ads?animalCategory=BIRD&city=تهران&page=1&limit=50");
+  assert.equal(combinedBirdCity.response.status, 200);
+  assert.ok(!combinedBirdCity.body.ads.some(ad => ad.id === dogAd.id),
+    "combined bird and city filters must exclude non-bird ads");
+
   const sightedList = await request("/api/ads?adType=SIGHTED&animalCategory=BIRD&page=1&limit=10");
   assert.equal(sightedList.response.status, 200);
   assert.ok(sightedList.body.ads.some(ad => ad.id === adB.id),
