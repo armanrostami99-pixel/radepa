@@ -708,7 +708,7 @@ app.get("/api/ads", async (req, res) => {
     }
 
     if (filters.length) {
-      where.AND = filters;
+      where.AND = [...(where.AND || []), ...filters];
     }
 
     const skip = (page - 1) * limit;
