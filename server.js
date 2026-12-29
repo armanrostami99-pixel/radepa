@@ -591,6 +591,10 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
 
 // نمایش، جست‌وجو و فیلتر آگهی‌ها
 app.get("/api/ads", async (req, res) => {
+  // Public ad listings must always reflect the latest database state.
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.set("Pragma", "no-cache");
+  res.set("Expires", "0");
   try {
     const {
       adType,
