@@ -1255,7 +1255,7 @@ app.get("/api/admin/ads", requireAdmin, async (req, res) => {
         take: limit,
         select: {
           id: true, adType: true, status: true, animalCategory: true,
-          animalType: true, animalName: true, description: true, imageUrl: true,
+          animalType: true, animalName: true, description: true, imageUrl: true, imageUrls: true,
           location: true, seenAt: true, createdAt: true, expiresAt: true
         }
       }),
@@ -1345,7 +1345,9 @@ app.delete("/api/admin/ads/:id", requireAdmin, async (req, res) => {
       });
       await tx.ad.delete({ where: { id: ad.id } });
     });
-    await deleteCloudinaryAdImage(ad.imageUrl);
+    for (const image of new Set([ad.imageUrl, ...(ad.imageUrls || [])].filter(Boolean))) {
+      await deleteCloudinaryAdImage(image);
+    }
     res.json({ status: "success", message: "Ad deleted" });
   } catch (error) {
     console.error("Admin delete ad error:", error);
