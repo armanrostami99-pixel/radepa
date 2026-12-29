@@ -345,6 +345,25 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal(closedFoundPublic.response.status, 404,
     "closed FOUND ads must leave public results");
 
+  // SIGHTED reports have their own close action and must also leave public results.
+  const tokenD = ownerToken();
+  const createdD = await request("/api/ads", {
+    method: "POST",
+    body: JSON.stringify(adPayload("SIGHTED", "گربه مشاهده‌شده آزمایشی", tokenD))
+  });
+  assert.equal(createdD.response.status, 201);
+  const adD = createdD.body.ad;
+  const closeSighted = await request("/api/ads/" + adD.id + "/resolve", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenD },
+    body: "{}"
+  });
+  assert.equal(closeSighted.response.status, 200);
+  assert.equal(closeSighted.body.ad.status, "RESOLVED");
+  const closedSightedPublic = await request("/api/ads/" + adD.id);
+  assert.equal(closedSightedPublic.response.status, 404,
+    "closed SIGHTED reports must leave public results");
+
   // Null the test image first so deletion never calls the live Cloudinary API.
   await prisma.ad.update({ where: { id: adC.id }, data: { imageUrl: null } });
   const ownerDeleteC = await request("/api/ads/" + adC.id, {
