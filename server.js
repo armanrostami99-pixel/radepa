@@ -664,7 +664,16 @@ app.get("/api/ads", async (req, res) => {
       where.adType = adType;
     }
 
-    if (animalCategory) {
+    if (animalCategory === "BIRD") {
+      const birdTerms = ["یاکریم", "قمری", "کبوتر", "قناری", "مرغ عشق", "عروس هلندی", "فنچ", "طوط", "بلبل", "گنجشک", "کلاغ", "کاسکو", "پرستو", "مرغابی", "اردک", "غاز", "کبک"];
+      where.AND = [
+        ...(where.AND || []),
+        { OR: [
+          { animalCategory: "BIRD" },
+          ...birdTerms.map(term => ({ animalType: { contains: term, mode: "insensitive" } }))
+        ] }
+      ];
+    } else if (animalCategory) {
       where.animalCategory = animalCategory;
     }
 
