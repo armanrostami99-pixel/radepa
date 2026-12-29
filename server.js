@@ -12,7 +12,23 @@ const app = express();
 const prisma = new PrismaClient();
 
 app.set("trust proxy", 1);
-app.use(cors());
+
+// Only the production frontend and the API's own origin may read API responses
+// from a browser. Requests without an Origin header (for example server-side
+// health checks) remain supported.
+const allowedBrowserOrigins = new Set([
+  "https://armanrostami99-pixel.github.io",
+  "https://radpa-server.onrender.com"
+]);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedBrowserOrigins.has(origin)) return callback(null, true);
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Accept", "X-Ad-Owner-Token"],
+  maxAge: 600
+}));
 app.use(express.json({ limit: "2mb" }));
 
 // محدودسازی درخواست‌های پرهزینه برای جلوگیری از سوءاستفاده
