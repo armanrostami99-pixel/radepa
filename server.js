@@ -220,11 +220,30 @@ function validAdminReason(value) {
     : null;
 }
 
+function isRadpaCloudinaryImageUrl(value) {
+  if (typeof value !== "string" || !value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && parsed.hostname === "res.cloudinary.com" &&
+      parsed.pathname.includes("/image/upload/") && parsed.pathname.includes("/radepa/ads/");
+  } catch { return false; }
+}
+
+function parseAdImageUrls(imageUrls, imageUrl) {
+  const raw = Array.isArray(imageUrls) ? imageUrls :
+    (typeof imageUrl === "string" && imageUrl.trim() ? [imageUrl] : []);
+  if (raw.length < 1 || raw.length > 3 || raw.some(value => typeof value !== "string" || !isRadpaCloudinaryImageUrl(value.trim()))) return null;
+  const cleaned = raw.map(value => value.trim());
+  return Array.from(new Set(cleaned));
+}
+
 async function deleteCloudinaryAdImage(imageUrl) {
   if (typeof imageUrl !== "string" || !imageUrl) return;
   try {
     // An image URL may be referenced by another ad; never delete shared media.
-    const remainingReferences = await prisma.ad.count({ where: { imageUrl } });
+    const remainingReferences = await prisma.ad.count({
+      where: { OR: [{ imageUrl }, { imageUrls: { has: imageUrl } }] }
+    });
     if (remainingReferences > 0) return;
     const parsed = new URL(imageUrl);
     if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") return;
@@ -367,6 +386,7 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
       animalName,
       description,
       imageUrl,
+      imageUrls,
       location,
       latitude,
       longitude,
@@ -399,35 +419,12 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
         });
       }
     }
-    const cleanImageUrl =
-      typeof imageUrl === "string" ? imageUrl.trim() : "";
+    const cleanImageUrls = parseAdImageUrls(imageUrls, imageUrl);
 
-    if (!cleanImageUrl) {
+    if (!cleanImageUrls) {
       return res.status(400).json({
         status: "error",
         message: "A photo is required"
-      });
-    }
-
-    let parsedImageUrl;
-    try {
-      parsedImageUrl = new URL(cleanImageUrl);
-    } catch {
-      return res.status(400).json({
-        status: "error",
-        message: "Invalid image URL"
-      });
-    }
-
-    if (
-      parsedImageUrl.protocol !== "https:" ||
-      parsedImageUrl.hostname !== "res.cloudinary.com" ||
-      !parsedImageUrl.pathname.includes("/image/upload/") ||
-      !parsedImageUrl.pathname.includes("/radepa/ads/")
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message: "Image must be uploaded to Radpa Cloudinary storage"
       });
     }
 
@@ -539,7 +536,8 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
         animalType: animalType.trim(),
         animalName: cleanAnimalName || null,
         description: cleanDescription || "توضیحی ثبت نشده است",
-        imageUrl: cleanImageUrl,
+        imageUrl: cleanImageUrls[0],
+        imageUrls: cleanImageUrls,
         location: location.trim(),
         latitude: latitude ?? null,
         longitude: longitude ?? null,
@@ -560,6 +558,7 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
         animalName: true,
         description: true,
         imageUrl: true,
+        imageUrls: true,
         location: true,
         seenAt: true,
         createdAt: true,
@@ -738,6 +737,7 @@ app.get("/api/ads", async (req, res) => {
           animalName: true,
           description: true,
           imageUrl: true,
+          imageUrls: true,
           location: true,
           seenAt: true,
           createdAt: true,
@@ -795,25 +795,18 @@ app.patch("/api/ads/:id", async (req, res) => {
     }
     const {
       adType, animalCategory, animalType, animalName, description,
-      imageUrl, location, seenAt, contactMethod, phone, telegram
+      imageUrl, imageUrls, location, seenAt, contactMethod, phone, telegram
     } = req.body || {};
     if (!["LOST", "FOUND", "SIGHTED"].includes(adType) ||
         !["DOG", "CAT", "BIRD", "OTHER"].includes(animalCategory) ||
         !["PHONE", "TELEGRAM", "BOTH"].includes(contactMethod) ||
         typeof animalType !== "string" || !animalType.trim() || animalType.length > 100 ||
-        typeof location !== "string" || !location.trim() || location.length > 300 ||
-        typeof imageUrl !== "string") {
+        typeof location !== "string" || !location.trim() || location.length > 300) {
       return res.status(400).json({ status: "error", message: "Invalid ad details" });
     }
-    let parsedImageUrl;
-    try { parsedImageUrl = new URL(imageUrl); } catch {
-      return res.status(400).json({ status: "error", message: "Invalid image URL" });
-    }
-    if (parsedImageUrl.protocol !== "https:" ||
-        parsedImageUrl.hostname !== "res.cloudinary.com" ||
-        !parsedImageUrl.pathname.includes("/image/upload/") ||
-        !parsedImageUrl.pathname.includes("/radepa/ads/")) {
-      return res.status(400).json({ status: "error", message: "Image must be uploaded to Radpa Cloudinary storage" });
+    const cleanImageUrls = parseAdImageUrls(imageUrls, imageUrl);
+    if (!cleanImageUrls) {
+      return res.status(400).json({ status: "error", message: "آگهی باید بین ۱ تا ۳ عکس معتبر بارگذاری‌شده در ردپا داشته باشد." });
     }
     const cleanPhone = typeof phone === "string" ? phone.trim() : "";
     const cleanTelegram = typeof telegram === "string" ? telegram.trim() : "";
@@ -839,16 +832,20 @@ app.patch("/api/ads/:id", async (req, res) => {
         adType, animalCategory, animalType: animalType.trim(),
         animalName: typeof animalName === "string" && animalName.trim() ? animalName.trim() : null,
         description: typeof description === "string" ? description.trim().slice(0, 3000) : "",
-        imageUrl, location: location.trim(), seenAt: parsedSeenAt,
+        imageUrl: cleanImageUrls[0], imageUrls: cleanImageUrls,
+        location: location.trim(), seenAt: parsedSeenAt,
         contactMethod, phone: cleanPhone || null, telegram: cleanTelegram || null
       },
       select: {
         id: true, adType: true, status: true, animalCategory: true,
-        animalType: true, animalName: true, description: true, imageUrl: true,
+        animalType: true, animalName: true, description: true, imageUrl: true, imageUrls: true,
         location: true, seenAt: true, createdAt: true, expiresAt: true
       }
     });
-    if (ad.imageUrl !== imageUrl) await deleteCloudinaryAdImage(ad.imageUrl);
+    const retainedImages = new Set(cleanImageUrls);
+    for (const oldImage of new Set([ad.imageUrl, ...(ad.imageUrls || [])].filter(Boolean))) {
+      if (!retainedImages.has(oldImage)) await deleteCloudinaryAdImage(oldImage);
+    }
     res.json({ status: "success", ad: updated });
   } catch (error) {
     console.error("Update ad error:", error);
@@ -862,7 +859,9 @@ app.delete("/api/ads/:id", async (req, res) => {
     const ad = await findOwnedAd(req, res);
     if (!ad) return;
     await prisma.ad.delete({ where: { id: ad.id } });
-    await deleteCloudinaryAdImage(ad.imageUrl);
+    for (const image of new Set([ad.imageUrl, ...(ad.imageUrls || [])].filter(Boolean))) {
+      await deleteCloudinaryAdImage(image);
+    }
     res.json({ status: "success", message: "Ad deleted" });
   } catch (error) {
     console.error("Delete ad error:", error);
@@ -953,6 +952,7 @@ app.get("/api/ads/:id", async (req, res) => {
         animalName: true,
         description: true,
         imageUrl: true,
+        imageUrls: true,
         location: true,
         seenAt: true,
         posterName: true,
@@ -1358,6 +1358,8 @@ async function startServer() {
   try {
     await prisma.$executeRawUnsafe('ALTER TYPE "AdType" ADD VALUE IF NOT EXISTS \'SIGHTED\'');
     await prisma.$executeRawUnsafe('ALTER TABLE "Ad" ADD COLUMN IF NOT EXISTS "ownerTokenHash" TEXT');
+    await prisma.$executeRawUnsafe('ALTER TABLE "Ad" ADD COLUMN IF NOT EXISTS "imageUrls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]');
+    await prisma.$executeRawUnsafe('UPDATE "Ad" SET "imageUrls" = ARRAY["imageUrl"]::TEXT[] WHERE "imageUrl" IS NOT NULL AND cardinality("imageUrls") = 0');
     await prisma.$executeRawUnsafe('UPDATE "Ad" SET "expiresAt" = "createdAt" + INTERVAL \'30 days\' WHERE "expiresAt" IS NULL');
     await prisma.$executeRawUnsafe('ALTER TYPE "AdStatus" ADD VALUE IF NOT EXISTS \'BLOCKED\'');
     await prisma.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS "AdminCredential" ("id" TEXT NOT NULL, "username" TEXT NOT NULL, "passwordHash" TEXT NOT NULL, "isPrimary" BOOLEAN NOT NULL DEFAULT TRUE, "sessionVersion" INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "AdminCredential_pkey" PRIMARY KEY ("id"))');
