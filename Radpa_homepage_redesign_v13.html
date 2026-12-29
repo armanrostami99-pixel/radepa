@@ -88,6 +88,16 @@ h1 span{color:var(--orange)}
 .listing-more summary:after{content:"⌄";font-size:18px;color:var(--orange-dark);line-height:1}
 .listing-more[open] summary:after{content:"⌃"}
 .listing-more-body{padding-top:5px}
+.photo-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+.photo-preview:empty{display:none}
+.photo-choice{position:relative;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;min-width:0}
+.photo-choice img{display:block;width:100%;height:90px;object-fit:cover;border-radius:8px;background:#f4eee6}
+.photo-choice button{width:100%;border:0;border-radius:8px;padding:5px 3px;margin-top:5px;font:inherit;font-size:10px;font-weight:800;background:#f4eee6;color:#514b44}
+.photo-choice button.primary{background:#e3f6f2;color:#087f76}
+.photo-choice .photo-remove{position:absolute;top:9px;left:9px;width:25px;height:25px;padding:0;margin:0;border-radius:50%;background:#252525d9;color:#fff;font-size:15px}
+.ad-gallery{display:flex;gap:7px;overflow-x:auto;padding:7px 0 2px}
+.ad-gallery button{flex:0 0 66px;width:66px;height:62px;padding:2px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.ad-gallery img{width:100%;height:100%;object-fit:cover;border-radius:6px}
 .listing-more-body>p{font-size:12px;color:var(--muted);margin:5px 0;overflow-wrap:anywhere}
 .listing-more-body .listing-validity{font-size:11px}
 .listing-more .listing-actions{margin-top:8px}
@@ -256,14 +266,40 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
   <label>شناسه تلگرام</label><input id="telegram" placeholder="مثلاً @username">
   <div class="notice">شماره تماس و شناسه تلگرام فقط مطابق روش انتخابی تو در صفحه جزئیات آگهی نمایش داده می‌شوند و برای بازدیدکنندگان آن آگهی قابل مشاهده‌اند. با ثبت آگهی، با انتشار همین اطلاعات تماس موافقت می‌کنی. پیام‌رسان داخلی ردپا هنوز فعال نیست.</div>
   <label>توضیحات</label><textarea id="desc" rows="3" placeholder="جزئیات بیشتر…"></textarea>
-  <label>عکس حیوان <span style="color:#d95e08">*</span></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
-  <div class="notice">برای ثبت آگهی آنلاین، عکس الزامی است. عکس پس از فشرده‌سازی در فضای امن ردپا بارگذاری می‌شود؛ فرمت‌های JPG، PNG و WebP پذیرفته می‌شوند. حداکثر حجم فایل ارسالی به سرور ۵ مگابایت است. محل تقریبی مثل شهر یا محله کافی است؛ نشانی منزل و اطلاعات بانکی را وارد نکن.</div>
+  <label>عکس‌های حیوان <span style="color:#d95e08">*</span></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="handlePhotoSelection(event)">
+  <div id="photoPreview" class="photo-preview" aria-live="polite"></div>
+  <div class="notice">۱ تا ۳ عکس انتخاب کن. عکس اصلی روی کارت آگهی نمایش داده می‌شود و عکس‌های دیگر در گالری جزئیات قرار می‌گیرند. با انتخاب عکس‌ها می‌توانی عکس اصلی را تعیین یا هر عکس را حذف کنی. فرمت‌های JPG، PNG و WebP پذیرفته می‌شوند؛ حجم هر عکس اولیه حداکثر ۱۵ مگابایت است.</div>
   <label class="policy-check"><input id="policyAgree" type="checkbox" required><span>تأیید می‌کنم که ردپا فقط برای کمک به پیدا کردن حیوانات است و در آن خریدوفروش یا درخواست و تبادل پول برای تحویل حیوان مجاز نیست.</span></label>
   <button class="btn btn-orange" style="width:100%;margin-top:14px" type="submit">ثبت آگهی</button>
  </form>
 </div></div>
 <script>
-let entries=[];let serverEntries=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
+let entries=[];let serverEntries=[];let photoItems=[];let photoPreviewUrls=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
+function clearPhotoPreviewUrls(){photoPreviewUrls.forEach(url=>URL.revokeObjectURL(url));photoPreviewUrls=[]}
+function renderPhotoSelection(){
+ clearPhotoPreviewUrls();const box=document.getElementById("photoPreview");if(!box)return;box.innerHTML="";
+ photoItems.forEach((item,index)=>{
+  const url=item.kind==="existing"?item.url:URL.createObjectURL(item.file);if(item.kind!=="existing")photoPreviewUrls.push(url);
+  const card=document.createElement("div");card.className="photo-choice";
+  const image=document.createElement("img");image.src=url;image.alt="پیش‌نمایش عکس "+(index+1);card.appendChild(image);
+  const main=document.createElement("button");main.type="button";main.className=index===0?"primary":"";main.textContent=index===0?"★ عکس اصلی":"انتخاب به‌عنوان عکس اصلی";main.onclick=()=>{photoItems=[photoItems[index],...photoItems.filter((_,i)=>i!==index)];renderPhotoSelection()};card.appendChild(main);
+  const remove=document.createElement("button");remove.type="button";remove.className="photo-remove";remove.textContent="×";remove.setAttribute("aria-label","حذف عکس "+(index+1));remove.onclick=()=>{photoItems.splice(index,1);renderPhotoSelection()};card.appendChild(remove);box.appendChild(card);
+ });
+}
+function handlePhotoSelection(event){
+ const files=Array.from(event.target.files||[]);event.target.value="";
+ if(photoItems.length+files.length>3)alert("حداکثر ۳ عکس برای هر آگهی می‌توانی انتخاب کنی.");
+ for(const file of files.slice(0,Math.max(0,3-photoItems.length))){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){alert("فقط عکس‌های JPG، PNG و WebP پذیرفته می‌شوند.");continue}
+  if(file.size>15*1024*1024){alert("حجم هر عکس اولیه باید حداکثر ۱۵ مگابایت باشد.");continue}
+  photoItems.push({kind:"file",file});
+ }
+ renderPhotoSelection();
+}
+async function uploadAdPhotos(items){
+ const urls=[];for(const item of items){if(item.kind==="existing")urls.push(item.url);else urls.push(await uploadAdPhoto(item.file))}
+ if(urls.length<1||urls.length>3)throw new Error("photo-required");return urls;
+}
 function saveOwnerRecords(){try{localStorage.setItem('radpa_owner_records',JSON.stringify(ownerRecords));return true}catch(e){alert('ذخیره کلید مدیریت این آگهی روی دستگاه ممکن نشد. این مرورگر را پاک نکن تا امکان مدیریت آگهی از بین نرود.');return false}}
 function canStoreOwnerToken(){const key='radpa_owner_storage_check',probe='x'.repeat(12*1024);try{localStorage.setItem(key,probe);const stored=localStorage.getItem(key)===probe;localStorage.removeItem(key);return stored}catch(e){try{localStorage.removeItem(key)}catch(cleanupError){}return false}}
 function createOwnerToken(){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
@@ -278,7 +314,7 @@ function cleanupEntries(){const now=Date.now(),before=entries.length;entries=ent
 cleanupEntries();
 function save(){try{localStorage.setItem('redpa_entries',JSON.stringify(entries));return true}catch(e){alert('فضای ذخیره‌سازی مرورگر کافی نیست. یک یا چند آگهی قدیمی را حذف کن و دوباره تلاش کن.');return false}}
 function updateDateLabel(t){const labels={lost:'تاریخ گم‌شدن',caring:'تاریخ پیدا شدن',sighted:'تاریخ مشاهده'};const label=labels[t]||'تاریخ رویداد';document.getElementById('dateLabel').textContent=label;document.getElementById('date').setAttribute('aria-label',label+' به شمسی')}
-function openForm(t,id=null){document.getElementById('form').reset();editingId=id;editingSource=null;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>String(e.id)===String(id))||serverEntries.find(e=>String(e.id)===String(id));if(x){editingSource=x.source||'local';const saved=ownerRecords[String(id)]?.fields||{};for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=saved[k]??x[k]??''}const method=document.getElementById('contactMethod');if(method)method.value=saved.contactMethod||({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';const categoryEl=document.getElementById('animalCategory');if(categoryEl)categoryEl.value=saved.category||x.category||animalCategoryFromText(saved.species||x.species||'');if(x.date&&saved.date)document.getElementById('date').dataset.jalali=saved.date;if(editingSource==='server'&&!ownerRecords[String(id)]){alert('کلید مدیریت این آگهی روی این دستگاه موجود نیست.');return}document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';document.getElementById('modal').style.display='block'}
+function openForm(t,id=null){document.getElementById('form').reset();photoItems=[];clearPhotoPreviewUrls();editingId=id;editingSource=null;delete document.getElementById('date').dataset.jalali;document.getElementById('jalaliCalendar').hidden=true;document.getElementById('type').value=t;updateDateLabel(t);document.getElementById('formtitle').textContent=id?'ویرایش آگهی':(({lost:'ثبت حیوان گمشده',sighted:'ثبت مشاهده حیوان',caring:'ثبت حیوانی که موقتاً مراقبش هستم'})[t]||'ثبت آگهی');if(id){const x=entries.find(e=>String(e.id)===String(id))||serverEntries.find(e=>String(e.id)===String(id));if(x){editingSource=x.source||'local';const saved=ownerRecords[String(id)]?.fields||{};const savedPhotos=Array.isArray(x.photos)&&x.photos.length?x.photos:(x.photo?[x.photo]:[]);photoItems=savedPhotos.slice(0,3).map(url=>({kind:"existing",url}));for(const k of ['title','species','features','location','date','phone','telegram','desc']){const el=document.getElementById(k);if(el)el.value=saved[k]??x[k]??''}const method=document.getElementById('contactMethod');if(method)method.value=saved.contactMethod||({phone:'PHONE',message:'PHONE',both:'BOTH',PHONE:'PHONE',TELEGRAM:'TELEGRAM',BOTH:'BOTH'})[x.contactMethod]||'PHONE';const categoryEl=document.getElementById('animalCategory');if(categoryEl)categoryEl.value=saved.category||x.category||animalCategoryFromText(saved.species||x.species||'');if(x.date&&saved.date)document.getElementById('date').dataset.jalali=saved.date;if(editingSource==='server'&&!ownerRecords[String(id)]){alert('کلید مدیریت این آگهی روی این دستگاه موجود نیست.');return}document.querySelector('#form button[type=submit]').textContent='ذخیره ویرایش'}}else document.querySelector('#form button[type=submit]').textContent='ثبت آگهی';renderPhotoSelection();document.getElementById('modal').style.display='block'}
 function closeForm(){document.getElementById('modal').style.display='none'}
 function setFilter(f,b){filter=f;document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadServerAds(false)}
 async function compressPhoto(file){
