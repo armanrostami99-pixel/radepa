@@ -273,10 +273,14 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   const tokenC = ownerToken();
   const createdC = await request("/api/ads", {
     method: "POST",
-    body: JSON.stringify(adPayload("LOST", "کبوتر آزمایشی پ", tokenC))
+    body: JSON.stringify(adPayload("FOUND", "کبوتر آزمایشی پ", tokenC))
   });
   assert.equal(createdC.response.status, 201);
   const adC = createdC.body.ad;
+  const foundList = await request("/api/ads?adType=FOUND&animalCategory=BIRD&page=1&limit=10");
+  assert.equal(foundList.response.status, 200);
+  assert.ok(foundList.body.ads.some(ad => ad.id === adC.id),
+    "FOUND ads must be included in public filtered listings");
 
   const blockC = await request("/api/admin/ads/" + adC.id + "/block", {
     method: "POST",
@@ -329,6 +333,17 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   const renewedPublicC = await request("/api/ads/" + adC.id);
   assert.equal(renewedPublicC.response.status, 200,
     "renewed ads must become publicly accessible again");
+
+  const closeFound = await request("/api/ads/" + adC.id + "/resolve", {
+    method: "POST",
+    headers: { "x-ad-owner-token": tokenC },
+    body: "{}"
+  });
+  assert.equal(closeFound.response.status, 200);
+  assert.equal(closeFound.body.ad.status, "RESOLVED");
+  const closedFoundPublic = await request("/api/ads/" + adC.id);
+  assert.equal(closedFoundPublic.response.status, 404,
+    "closed FOUND ads must leave public results");
 
   // Null the test image first so deletion never calls the live Cloudinary API.
   await prisma.ad.update({ where: { id: adC.id }, data: { imageUrl: null } });
