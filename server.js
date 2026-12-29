@@ -1369,4 +1369,8 @@ async function startServer() {
   }
 }
 
-startServer();
+module.exports = { app, prisma, startServer };
+
+if (require.main === module) {
+  startServer();
+}
