@@ -147,6 +147,23 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
       phone: "09120000000", expiresAt: new Date(Date.now() + 86400000)
     }
   });
+  const yakerimImage = "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-yakerim.jpg";
+  const yakerimAd = await prisma.ad.create({
+    data: {
+      adType: "LOST", status: "ACTIVE", animalCategory: "OTHER",
+      animalType: "یاکریم", description: "آگهی آزمایشی برای یاکریم",
+      imageUrl: yakerimImage, imageUrls: [yakerimImage], location: "تهران - محدوده آزمایشی",
+      posterName: "آزمایش خودکار ردپا", contactMethod: "PHONE",
+      phone: "09120000000", expiresAt: new Date(Date.now() + 86400000)
+    }
+  });
+  const yakerimBirdFilter = await request("/api/ads?animalCategory=BIRD&search=یاکریم&page=1&limit=50");
+  assert.ok(yakerimBirdFilter.body.ads.some(ad => ad.id === yakerimAd.id),
+    "known bird species saved under OTHER must still appear in the BIRD filter");
+  const yakerimOtherFilter = await request("/api/ads?animalCategory=OTHER&search=یاکریم&page=1&limit=50");
+  assert.ok(!yakerimOtherFilter.body.ads.some(ad => ad.id === yakerimAd.id),
+    "known bird species must not also appear under OTHER");
+
   const combinedBirdSearch = await request("/api/ads?animalCategory=BIRD&search=آزمایشی&page=1&limit=50");
   assert.equal(combinedBirdSearch.response.status, 200);
   assert.ok(combinedBirdSearch.body.ads.some(ad => ad.id === adB.id),
