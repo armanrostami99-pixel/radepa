@@ -108,6 +108,53 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   });
   assert.equal(wrongOwner.response.status, 404);
 
+  const sightedList = await request("/api/ads?adType=SIGHTED&animalCategory=BIRD&page=1&limit=10");
+  assert.equal(sightedList.response.status, 200);
+  assert.ok(sightedList.body.ads.some(ad => ad.id === adB.id),
+    "SIGHTED ads must be included in public filtered listings");
+
+  const wrongOwnerEdit = await request("/api/ads/" + adA.id, {
+    method: "PATCH",
+    headers: { "x-ad-owner-token": tokenB },
+    body: JSON.stringify({
+      adType: "LOST", animalCategory: "BIRD", animalType: "قناری",
+      imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      location: "محدوده آزمایشی", contactMethod: "PHONE", phone: "09120000000"
+    })
+  });
+  assert.equal(wrongOwnerEdit.response.status, 404);
+
+  const futureDateEdit = await request("/api/ads/" + adA.id, {
+    method: "PATCH",
+    headers: { "x-ad-owner-token": tokenA },
+    body: JSON.stringify({
+      adType: "LOST", animalCategory: "BIRD", animalType: "قناری",
+      imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      location: "محدوده آزمایشی", contactMethod: "PHONE", phone: "09120000000",
+      seenAt: "2999-01-01T00:00:00.000Z"
+    })
+  });
+  assert.equal(futureDateEdit.response.status, 400,
+    "future seenAt values must be rejected during edits");
+
+  const editedA = await request("/api/ads/" + adA.id, {
+    method: "PATCH",
+    headers: { "x-ad-owner-token": tokenA },
+    body: JSON.stringify({
+      adType: "LOST", animalCategory: "BIRD", animalType: "قناری ویرایش‌شده",
+      animalName: "پرنده آزمایشی", description: "ویرایش کنترل‌شده",
+      imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      location: "محدوده آزمایشی جدید", contactMethod: "BOTH",
+      phone: "09121111111", telegram: "radpa_test_user",
+      seenAt: "2026-12-20T00:00:00.000Z"
+    })
+  });
+  assert.equal(editedA.response.status, 200);
+  assert.equal(editedA.body.ad.animalType, "قناری ویرایش‌شده");
+  const editedPublicDetails = await request("/api/ads/" + adA.id);
+  assert.equal(editedPublicDetails.body.ad.contact.phone, "09121111111");
+  assert.equal(editedPublicDetails.body.ad.contact.telegram, "radpa_test_user");
+
   const resolvedA = await request("/api/ads/" + adA.id + "/resolve", {
     method: "POST",
     headers: { "x-ad-owner-token": tokenA },
