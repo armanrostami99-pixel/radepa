@@ -517,7 +517,7 @@ function render(){
  let selectedCategory=sp==='گربه'?'CAT':sp==='سگ'?'DOG':sp==='پرنده'?'BIRD':sp==='سایر'?'OTHER':'';
  let matches=x=>(filter==='all'||x.type===filter)&&(!sp||categoryForAd(x)===selectedCategory)&&locationMatchesAd(x,provinceId,city,area)&&[x.title,x.species,x.location,x.features,x.desc].join(' ').toLowerCase().includes(q);
  const now=Date.now(),allEntries=entries.concat(serverEntries);
- const isExpired=x=>x.source==='server'?(x.status==='expired'||Boolean(x.expiresAt&&new Date(x.expiresAt).getTime()<=now)):isEntryExpired(x);
+ const isExpired=x=>x.source==='server'?(!isEntryResolved(x)&&(x.status==='expired'||Boolean(x.expiresAt&&new Date(x.expiresAt).getTime()<=now))):isEntryExpired(x);
  const active=allEntries.filter(x=>!['found','closed','blocked'].includes(x.status)&&!isExpired(x)&&matches(x));
  const inactive=allEntries.filter(x=>(['found','closed','blocked'].includes(x.status)||isExpired(x))&&matches(x));
  const card=function(x){
@@ -536,7 +536,7 @@ function render(){
   if(x.date){const displayDate=local?x.date:(Number.isNaN(new Date(x.date).getTime())?x.date:new Date(x.date).toLocaleDateString('fa-IR',{timeZone:'UTC'}));out+='<p>🕒 '+esc(displayDate)+'</p>'}
   out+='<details class="listing-more"><summary>اطلاعات و راه ارتباط</summary><div class="listing-more-body"><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p>';
   if(galleryPhotos.length>1)out+='<div class="ad-gallery" aria-label="گالری عکس‌های تکمیلی">'+galleryPhotos.slice(1).map((url,index)=>'<button type="button" aria-label="نمایش عکس تکمیلی '+(index+1)+'" onclick="openPhotoViewer('+galleryAttr+','+(index+1)+')"><img src="'+esc(url)+'" alt="عکس تکمیلی '+(index+1)+'"></button>').join('')+'</div>';
-  out+='<p class="listing-validity">'+(local?(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
+  out+='<p class="listing-validity">'+(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
    if(!expired&&!resolved)out+='<button class="mark-found" onclick="closeLocalAd('+x.id+')">'+resolutionAction+'</button>';
    if(expired||resolved)out+='<button class="renew" onclick="renewEntry('+x.id+')">تمدید ۳۰روزه</button>';
