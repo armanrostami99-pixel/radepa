@@ -49,6 +49,8 @@ function adPayload(adType, animalType, token) {
     description: "آگهی آزمایشی خودکار",
     imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
     location: "محدوده آزمایشی",
+    latitude: 35.7,
+    longitude: 51.4,
     posterName: "آزمایش خودکار ردپا",
     contactMethod: "PHONE",
     phone: "09120000000",
@@ -100,6 +102,15 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal("latitude" in publicDetails.body.ad, false);
   assert.equal("longitude" in publicDetails.body.ad, false);
   assert.equal("ownerTokenHash" in publicDetails.body.ad, false);
+  const storedCoordinates = await prisma.ad.findUnique({ where: { id: adA.id } });
+  assert.equal(storedCoordinates.latitude, 35.7);
+  assert.equal(storedCoordinates.longitude, 51.4);
+
+  const ownerDetails = await request("/api/ads/" + adA.id + "/manage", {
+    headers: { "x-ad-owner-token": tokenA }
+  });
+  assert.equal(ownerDetails.response.status, 200);
+  assert.equal("ownerTokenHash" in ownerDetails.body.ad, false);
 
   const wrongOwner = await request("/api/ads/" + adA.id + "/resolve", {
     method: "POST",
@@ -167,6 +178,25 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   let storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
   assert.equal(storedA.status, "RESOLVED");
   assert.equal(storedB.status, "ACTIVE", "resolving one ad must not change another ad");
+  const resolvedPublicA = await request("/api/ads/" + adA.id);
+  assert.equal(resolvedPublicA.response.status, 404,
+    "resolved ads must not remain publicly accessible");
+
+  const telegramOnly = await request("/api/ads/" + adB.id, {
+    method: "PATCH",
+    headers: { "x-ad-owner-token": tokenB },
+    body: JSON.stringify({
+      adType: "SIGHTED", animalCategory: "BIRD", animalType: "طوطی آزمایشی ب",
+      imageUrl: "https://res.cloudinary.com/c9qneaqr/image/upload/v123/radepa/ads/test-fixture.jpg",
+      location: "محدوده آزمایشی", contactMethod: "TELEGRAM",
+      phone: "09120000000", telegram: "radpa_sighted_test"
+    })
+  });
+  assert.equal(telegramOnly.response.status, 200);
+  const telegramPublic = await request("/api/ads/" + adB.id);
+  assert.equal(telegramPublic.body.ad.contact.phone, null,
+    "phone must stay hidden when TELEGRAM is the selected contact method");
+  assert.equal(telegramPublic.body.ad.contact.telegram, "radpa_sighted_test");
 
   const renewedB = await request("/api/ads/" + adB.id + "/renew", {
     method: "POST",
@@ -208,6 +238,9 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal(block.response.status, 200);
   storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
   assert.equal(storedB.status, "BLOCKED");
+  const blockedPublicB = await request("/api/ads/" + adB.id);
+  assert.equal(blockedPublicB.response.status, 404,
+    "blocked ads must not be publicly accessible");
 
   const blockedOwnerRenew = await request("/api/ads/" + adB.id + "/renew", {
     method: "POST",
@@ -224,6 +257,9 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal(restore.response.status, 200);
   storedB = await prisma.ad.findUnique({ where: { id: adB.id } });
   assert.equal(storedB.status, "ACTIVE");
+  const restoredPublicB = await request("/api/ads/" + adB.id);
+  assert.equal(restoredPublicB.response.status, 200,
+    "restored, unexpired ads must become publicly accessible again");
 
   const actions = await request("/api/admin/actions", { headers: { cookie } });
   assert.equal(actions.response.status, 200);
@@ -279,6 +315,9 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   assert.equal(restoreC.response.status, 200);
   let storedC = await prisma.ad.findUnique({ where: { id: adC.id } });
   assert.equal(storedC.status, "EXPIRED");
+  const expiredPublicC = await request("/api/ads/" + adC.id);
+  assert.equal(expiredPublicC.response.status, 404,
+    "expired ads must stay hidden after moderation restore");
 
   const renewedC = await request("/api/ads/" + adC.id + "/renew", {
     method: "POST",
@@ -287,6 +326,9 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   });
   assert.equal(renewedC.response.status, 200);
   assert.equal(renewedC.body.ad.status, "ACTIVE");
+  const renewedPublicC = await request("/api/ads/" + adC.id);
+  assert.equal(renewedPublicC.response.status, 200,
+    "renewed ads must become publicly accessible again");
 
   // Null the test image first so deletion never calls the live Cloudinary API.
   await prisma.ad.update({ where: { id: adC.id }, data: { imageUrl: null } });
