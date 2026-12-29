@@ -612,6 +612,14 @@ function closeLocalAd(id){const x=entries.find(x=>x.id===id);if(!x)return;const 
 function renewEntry(id){const x=entries.find(x=>x.id===id);if(!x)return;x.status='active';x.resolvedAt=null;x.expiresAt=Date.now()+AD_VALIDITY_MS;save();render();alert('اعتبار آگهی برای ۳۰ روز دیگر تمدید شد.')}
 function removeEntry(id){if(confirm('این آگهی از این دستگاه حذف شود؟')){entries=entries.filter(x=>x.id!==id);save();render()}}
 
+function loadNeighborhood(){
+ try{
+  const saved=JSON.parse(localStorage.getItem('redpa_neighborhood')||'{}');
+  if(saved.city)document.getElementById('homeCity').value=saved.city;
+  if(saved.area)document.getElementById('homeArea').value=saved.area;
+  if(saved.city&&saved.area)document.getElementById('neighborhoodStatus').textContent='محدوده ذخیره‌شده از همین دستگاه بارگذاری شد.';
+ }catch(error){console.warn('Neighborhood preferences could not be loaded:',error)}
+}
 function saveNeighborhood(){
  const data={city:document.getElementById('homeCity').value.trim(),area:document.getElementById('homeArea').value.trim()};
  if(!data.city||!data.area){alert('لطفاً شهر و محدوده تقریبی را وارد کن.');return}
@@ -623,8 +631,7 @@ async function showNearbyMatches(){
  const out=document.getElementById('nearbyMatches');
  if(!home.city||!home.area){out.textContent='اول شهر و محله تقریبی را وارد و ذخیره کن.';return}
  out.textContent='در حال بررسی آگهی‌های آنلاین…';
- const normalize=value=>String(value||'').trim().toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\u200c\\u200f\\u200e]/g,'');
- const matchesLocation=value=>{const location=normalize(value);return location.includes(normalize(home.city))&&location.includes(normalize(home.area))};
+ const matchesLocation=value=>{const location=normalizeLocationText(value);return location.includes(normalizeLocationText(home.city))&&location.includes(normalizeLocationText(home.area))};
  const localMatches=entries.filter(x=>x.type==='lost'&&x.status==='active'&&matchesLocation(x.location));
  let onlineMatches=[],onlineAvailable=false;
  try{
@@ -647,7 +654,7 @@ function shareEntry(id){const x=entries.find(e=>e.id===id);if(!x)return;alert('�
 function openServerAd(id){const url='https://armanrostami99-pixel.github.io/radepa/ad.html?id='+encodeURIComponent(id);window.open(url,'_blank','noopener,noreferrer')}
 async function shareServerAd(id){const x=serverEntries.find(e=>String(e.id)===String(id));if(!x)return;const url='https://armanrostami99-pixel.github.io/radepa/ad.html?id='+encodeURIComponent(id);const text=`${x.title} | ${x.species} | ${x.location}\nاطلاعات بیشتر در ردپا:`;try{if(navigator.share){await navigator.share({title:x.title,text,url})}else if(navigator.clipboard){await navigator.clipboard.writeText(text+'\n'+url);alert('متن و لینک آگهی کپی شد.')}else alert(text+'\n'+url)}catch(error){if(error&&error.name!=='AbortError')alert('اشتراک‌گذاری انجام نشد. لینک آگهی: '+url)}}
 function makePoster(id){const x=entries.find(e=>e.id===id);if(!x)return;const w=window.open('','_blank');if(!w){alert('مرورگر اجازه باز کردن پنجره پوستر را نداد.');return}const photo=x.photo?`<img src="${esc(x.photo)}" style="width:100%;max-height:300px;object-fit:contain;border-radius:16px">`:'';w.document.write(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>پوستر ردپا</title><body style="font-family:Tahoma,Arial;background:#fff7ed;color:#252525;text-align:center;padding:28px"><main style="max-width:650px;margin:auto;background:white;border-radius:24px;padding:28px;border:3px solid #f47716"><div style="font-size:22px;color:#12a99b;font-weight:bold">🐾 ردپا</div><h1 style="color:#f47716">${esc(x.title)}</h1>${photo}<h2>${esc(x.species)} ${esc(x.features||'')}</h2><p style="font-size:20px">📍 ${esc(x.location)}</p><p>${esc(x.desc||'اگر اطلاعاتی داری، لطفاً به ثبت‌کننده آگهی اطلاع بده.')}</p><p style="font-weight:bold">لطفاً این پوستر را به اشتراک بگذارید</p><p>ردپا؛ راهی برای پیدا کردن و پیدا شدن</p><small>درخواست یا تبادل پول برای تحویل حیوان ممنوع است.</small></main><p><button onclick="window.print()" style="padding:12px 24px;font-size:18px">چاپ / ذخیره PDF</button></p></body></html>`);w.document.close()}
-initProvinceFilter();updateCitySuggestions();render();loadServerAds();loadIranCities();
+loadNeighborhood();initProvinceFilter();updateCitySuggestions();render();loadServerAds();loadIranCities();
 </script>
 </body>
 </html>
