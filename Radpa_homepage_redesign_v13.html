@@ -82,8 +82,16 @@ h1 span{color:var(--orange)}
 .badge.found{background:#e3f6f2;color:var(--teal-dark)}
 .listing h3{font-size:15px;margin:8px 0 4px}
 .listing p{font-size:12px;color:var(--muted);margin:4px 0;overflow-wrap:anywhere}
-.listing details{font-size:12px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-.listing summary{cursor:pointer;font-weight:800;color:#514b44}
+.listing-more{font-size:12px;margin-top:9px;border-top:1px solid var(--line);padding-top:7px}
+.listing-more summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;color:#514b44;padding:3px 1px}
+.listing-more summary::-webkit-details-marker{display:none}
+.listing-more summary:after{content:"⌄";font-size:18px;color:var(--orange-dark);line-height:1}
+.listing-more[open] summary:after{content:"⌃"}
+.listing-more-body{padding-top:5px}
+.listing-more-body>p{font-size:12px;color:var(--muted);margin:5px 0;overflow-wrap:anywhere}
+.listing-more-body .listing-validity{font-size:11px}
+.listing-more .listing-actions{margin-top:8px}
+.listing-more .listing-actions button{padding:6px 8px;font-size:10px}
 .listing .remove{margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 9px;font-size:11px;color:#756e66}
 .empty{text-align:center;color:var(--muted);padding:35px 10px;grid-column:1/-1}
 .info-strip{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-bottom:55px}
@@ -111,7 +119,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
 @media(max-width:420px){
  .wrap{width:min(100% - 26px,1120px)}h1{font-size:34px}.hero-copy{font-size:14px}
  .btn{font-size:12px;padding:11px 13px}.list{gap:9px}.listing img{height:125px}
- .listing-body{padding:10px}.listing h3{font-size:13px}.listing p{font-size:11px}
+ .listing-body{padding:9px}.listing img{height:108px}.listing h3{font-size:13px;margin:6px 0 3px}.listing p{font-size:11px;margin:3px 0}.listing-more{margin-top:7px;padding-top:6px}
  .tools{align-items:stretch}.filters{justify-content:flex-start}
  .info-strip{grid-template-columns:1fr}
 }
@@ -455,14 +463,15 @@ function render(){
   if(resolved)out+='<span class="badge found"> • وضعیت: '+resolutionLabel+'</span>';else if(blocked)out+='<span class="badge"> • آگهی مسدود شده توسط مدیریت</span>';else if(expired)out+='<span class="badge"> • آگهی منقضی شده</span>';
   out+='<h3>'+esc(x.title)+'</h3><p>🐾 '+esc(x.species)+(x.features?' • '+esc(x.features):'')+'</p><p>📍 '+esc(x.location)+'</p>';
   if(x.date){const displayDate=local?x.date:(Number.isNaN(new Date(x.date).getTime())?x.date:new Date(x.date).toLocaleDateString('fa-IR',{timeZone:'UTC'}));out+='<p>🕒 '+esc(displayDate)+'</p>'}
-  out+='<details><summary>جزئیات آگهی</summary><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p></details>';
-  out+='<p style="font-size:10px">'+(local?(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
+  out+='<details class="listing-more"><summary>اطلاعات و راه ارتباط</summary><div class="listing-more-body"><p>'+esc(x.desc||'توضیحات ثبت نشده')+'</p>';
+  out+='<p class="listing-validity">'+(local?(resolved?resolutionLabel:expired?'اعتبار آگهی پایان یافته':remaining+' روز تا پایان اعتبار'):(x.expiresAt?remaining+' روز تا پایان اعتبار':'آگهی ثبت‌شده در سامانه ردپا'))+'</p><div class="listing-actions">';
   if(local){
    if(!expired&&!resolved)out+='<button class="mark-found" onclick="closeLocalAd('+x.id+')">'+resolutionAction+'</button>';
    if(expired||resolved)out+='<button class="renew" onclick="renewEntry('+x.id+')">تمدید ۳۰روزه</button>';
    out+='<button class="remove" onclick="removeEntry('+x.id+')">حذف آگهی</button>';
    if(!expired&&!resolved)out+='<button class="renew" onclick="openForm(\''+x.type+'\','+x.id+')">ویرایش</button><button class="renew" onclick="makePoster('+x.id+')">ساخت پوستر</button><button class="renew" onclick="shareEntry('+x.id+')">اشتراک‌گذاری</button><button class="renew" onclick="caseFile('+x.id+')">پرونده و سرنخ‌ها</button>';
   }else{if(ownerRecords[String(x.id)]){if(!blocked&&!resolved&&!expired)out+='<button class="mark-found" onclick="manageServerAd(\''+esc(x.id)+'\',\'resolve\')">'+resolutionAction+'</button>';if(!blocked&&(resolved||expired))out+='<button class="renew" onclick="manageServerAd(\''+esc(x.id)+'\',\'renew\')">تمدید ۳۰روزه</button>';out+='<button class="remove" onclick="manageServerAd(\''+esc(x.id)+'\',\'delete\')">حذف آگهی</button>';if(!resolved&&!blocked)out+='<button class="renew" onclick="openForm(\''+x.type+'\',\''+esc(x.id)+'\')">ویرایش</button>';}if(!blocked&&!resolved&&!expired){out+='<button class="renew" onclick="openServerAd(\''+esc(x.id)+'\')">جزئیات و راه ارتباط</button>';out+='<button class="renew" onclick="shareServerAd(\''+esc(x.id)+'\')">اشتراک‌گذاری</button>';}if(!ownerRecords[String(x.id)])out+='<span class="muted-note">مدیریت این آگهی فقط از دستگاه ثبت‌کننده ممکن است.</span>';}
+  out+='</div></details>';
   return out+'</div></div></article>';
  };
  let el=document.getElementById('list');
