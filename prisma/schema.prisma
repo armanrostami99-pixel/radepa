@@ -69,6 +69,7 @@ model Ad {
   description    String
 
   imageUrl       String?
+  imageUrls      String[]        @default([])
 
   location       String
   latitude       Float?
