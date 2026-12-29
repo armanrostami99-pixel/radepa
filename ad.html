@@ -30,7 +30,19 @@ const id=new URLSearchParams(location.search).get('id');
 const state=document.getElementById('state');
 const text=(id,value)=>document.getElementById(id).textContent=value||'ثبت نشده';
 function formatDate(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleDateString('fa-IR',{timeZone:'UTC'})}
-function openGallery(photos,start){const overlay=document.createElement('div');overlay.className='photo-viewer';const image=document.createElement('img');const close=document.createElement('button');close.type='button';close.textContent='✕ بستن';let index=start;const show=()=>{image.src=photos[index]};const done=()=>overlay.remove();close.onclick=done;overlay.onclick=e=>{if(e.target===overlay)done()};image.onclick=e=>e.stopPropagation();overlay.append(close,image);document.body.appendChild(overlay);show();let x=0;image.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});image.addEventListener('touchend',e=>{const delta=e.changedTouches[0].clientX-x;if(Math.abs(delta)>45){index=(index+(delta<0?1:-1)+photos.length)%photos.length;show()}},{passive:true});const key=e=>{if(e.key==='Escape'){done();document.removeEventListener('keydown',key)}else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){index=(index+(e.key==='ArrowRight'?1:-1)+photos.length)%photos.length;show()}};document.addEventListener('keydown',key);}
+function openGallery(photos,start){
+ const overlay=document.createElement('div');overlay.className='photo-viewer';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+ const image=document.createElement('img');const close=document.createElement('button');close.type='button';close.textContent='✕ بستن';
+ const counter=document.createElement('div');counter.style.cssText='position:absolute;top:18px;right:18px;color:#fff;font:700 13px Tahoma';
+ const makeNav=(label,side)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='position:absolute;'+(side==='next'?'right:10px':'left:10px')+';top:50%;transform:translateY(-50%);border:0;border-radius:50%;width:42px;height:42px;background:#fff;font-size:22px;font-weight:bold';b.onclick=()=>show(index+(side==='next'?1:-1));return b};
+ let index=start;const previous=makeNav('‹','previous'),next=makeNav('›','next');
+ const show=()=>{index=(index+photos.length)%photos.length;image.src=photos[index];counter.textContent=(index+1)+' از '+photos.length;previous.hidden=next.hidden=photos.length<2};
+ const key=e=>{if(e.key==='Escape')done();else if(e.key==='ArrowRight')show(index+1);else if(e.key==='ArrowLeft')show(index-1)};
+ const done=()=>{overlay.remove();document.removeEventListener('keydown',key)};
+ close.onclick=done;overlay.onclick=e=>{if(e.target===overlay)done()};image.onclick=e=>e.stopPropagation();
+ overlay.append(close,counter,previous,image,next);document.body.appendChild(overlay);show();document.addEventListener('keydown',key);
+ let x=0;image.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});image.addEventListener('touchend',e=>{const delta=e.changedTouches[0].clientX-x;if(Math.abs(delta)>45)show(index+(delta<0?1:-1))},{passive:true});
+}
 (async()=>{
  if(!id){state.className='error';state.textContent='شناسه آگهی در لینک وجود ندارد.';return}
  try{
