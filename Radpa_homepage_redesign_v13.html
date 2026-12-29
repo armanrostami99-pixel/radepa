@@ -362,6 +362,13 @@ function animalCategoryFromText(value){
  if(birdTerms.some(term=>text.includes(term)))return 'BIRD';
  return 'OTHER';
 }
+let migratedLocalBirdCategories=false;
+entries.forEach(entry=>{
+ if(entry&&animalCategoryFromText(entry.species)==='BIRD'&&entry.category!=='BIRD'){
+  entry.category='BIRD';migratedLocalBirdCategories=true;
+ }
+});
+if(migratedLocalBirdCategories)save();
 async function submitForm(e){
  e.preventDefault();
  const fileItems=photoItems.slice();
@@ -375,7 +382,7 @@ async function submitForm(e){
    alert('اطلاعات تماس را مطابق روش انتخاب‌شده کامل کن.');return;
   }
   const type=document.getElementById('type').value;
-  const selectedCategory=document.getElementById('animalCategory').value;
+  const selectedCategory=animalCategoryFromText(document.getElementById('species').value)==='BIRD'?'BIRD':document.getElementById('animalCategory').value;
   if(!selectedCategory)throw new Error('category-required');
   const previous=editingId?entries.find(x=>String(x.id)===String(editingId)):null;
   const serverPrevious=editingId&&editingSource==='server'?serverEntries.find(x=>String(x.id)===String(editingId)):null;
