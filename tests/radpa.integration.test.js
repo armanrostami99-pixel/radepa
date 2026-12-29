@@ -17,6 +17,7 @@ const { app, prisma } = require("../server");
 
 let server;
 let baseUrl;
+let adminOrigin;
 
 function ownerToken() {
   return crypto.randomBytes(32).toString("hex");
@@ -60,6 +61,7 @@ before(async () => {
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+  adminOrigin = `https://127.0.0.1:${server.address().port}`;
 });
 
 after(async () => {
@@ -137,7 +139,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
 
   const login = await request("/api/admin/login", {
     method: "POST",
-    headers: { origin: baseUrl },
+    headers: { origin: adminOrigin },
     body: JSON.stringify({
       username: "ci-radpa-admin",
       password: "Test-Only-Password-For-CI"
@@ -153,7 +155,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
 
   const block = await request("/api/admin/ads/" + adB.id + "/block", {
     method: "POST",
-    headers: { origin: baseUrl, cookie },
+    headers: { origin: adminOrigin, cookie },
     body: JSON.stringify({ reason: "آگهی آزمایشی برای بررسی مدیریت" })
   });
   assert.equal(block.response.status, 200);
@@ -169,7 +171,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
 
   const restore = await request("/api/admin/ads/" + adB.id + "/restore", {
     method: "POST",
-    headers: { origin: baseUrl, cookie },
+    headers: { origin: adminOrigin, cookie },
     body: JSON.stringify({ reason: "رفع مسدودی آگهی آزمایشی" })
   });
   assert.equal(restore.response.status, 200);
@@ -187,7 +189,7 @@ test("ad creation, ownership isolation, public privacy, moderation and audit log
   await prisma.ad.update({ where: { id: adB.id }, data: { imageUrl: null } });
   const remove = await request("/api/admin/ads/" + adB.id, {
     method: "DELETE",
-    headers: { origin: baseUrl, cookie },
+    headers: { origin: adminOrigin, cookie },
     body: JSON.stringify({ reason: "حذف آگهی آزمایشی پایان تست" })
   });
   assert.equal(remove.response.status, 200);
