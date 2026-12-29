@@ -220,6 +220,13 @@ function validAdminReason(value) {
     : null;
 }
 
+const KNOWN_BIRD_TERMS = ["یاکریم", "قمری", "کبوتر", "قناری", "مرغ عشق", "عروس هلندی", "فنچ", "طوط", "بلبل", "گنجشک", "کلاغ", "کاسکو", "پرستو", "مرغابی", "اردک", "غاز", "کبک"];
+
+function normalizeAnimalCategory(selectedCategory, animalType) {
+  const type = String(animalType || "").trim().toLowerCase();
+  return KNOWN_BIRD_TERMS.some(term => type.includes(term)) ? "BIRD" : selectedCategory;
+}
+
 function isRadpaCloudinaryImageUrl(value) {
   if (typeof value !== "string" || !value) return false;
   try {
@@ -532,7 +539,7 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
     const newAd = await prisma.ad.create({
       data: {
         adType,
-        animalCategory,
+        animalCategory: normalizeAnimalCategory(animalCategory, animalType),
         animalType: animalType.trim(),
         animalName: cleanAnimalName || null,
         description: cleanDescription || "توضیحی ثبت نشده است",
@@ -663,7 +670,7 @@ app.get("/api/ads", async (req, res) => {
       where.adType = adType;
     }
 
-    const birdTerms = ["یاکریم", "قمری", "کبوتر", "قناری", "مرغ عشق", "عروس هلندی", "فنچ", "طوط", "بلبل", "گنجشک", "کلاغ", "کاسکو", "پرستو", "مرغابی", "اردک", "غاز", "کبک"];
+    const birdTerms = KNOWN_BIRD_TERMS;
     if (animalCategory === "BIRD") {
       where.AND = [
         ...(where.AND || []),
@@ -835,7 +842,7 @@ app.patch("/api/ads/:id", async (req, res) => {
     const updated = await prisma.ad.update({
       where: { id: ad.id },
       data: {
-        adType, animalCategory, animalType: animalType.trim(),
+        adType, animalCategory: normalizeAnimalCategory(animalCategory, animalType), animalType: animalType.trim(),
         animalName: typeof animalName === "string" && animalName.trim() ? animalName.trim() : null,
         description: typeof description === "string" ? description.trim().slice(0, 3000) : "",
         imageUrl: cleanImageUrls[0], imageUrls: cleanImageUrls,
