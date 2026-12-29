@@ -30,7 +30,19 @@
     .notice { padding:10px 12px; border-radius:10px; margin:12px 0; background:#eef4f0; color:#294b3a; }
     .notice.error { background:#f9e9e9; color:var(--red); }
     .ad-card { border:1px solid var(--line); border-radius:14px; padding:15px; margin:12px 0; display:grid; grid-template-columns:140px minmax(0,1fr); gap:15px; }
-    .ad-card img { width:100%; height:130px; object-fit:cover; border-radius:10px; background:#eef2ef; }
+    .ad-media { display:flex; flex-direction:column; gap:7px; min-width:0; }
+    .ad-card .ad-media .main-photo { width:100%; height:130px; object-fit:cover; border-radius:10px; background:#eef2ef; cursor:zoom-in; }
+    .ad-gallery { display:flex; gap:6px; overflow-x:auto; padding:2px 0; }
+    .ad-gallery button { flex:0 0 44px; width:44px; height:44px; padding:2px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .ad-card .ad-gallery img { display:block; width:100%; height:100%; object-fit:cover; border-radius:5px; }
+    .admin-photo-viewer { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:58px 54px 20px; background:rgba(12,10,8,.96); }
+    .admin-photo-viewer > img { max-width:96vw; max-height:84vh; width:auto; height:auto; object-fit:contain; border-radius:10px; }
+    .admin-photo-viewer .counter { position:absolute; top:20px; right:18px; color:#fff; font-weight:700; font-size:13px; }
+    .admin-photo-viewer .nav { position:absolute; top:50%; transform:translateY(-50%); width:42px; height:42px; padding:0; border-radius:50%; background:#fff; color:#252525; font-size:22px; }
+    .admin-photo-viewer .nav.previous { left:10px; }
+    .admin-photo-viewer .nav.next { right:10px; }
+    .admin-photo-viewer .close { position:absolute; top:14px; left:14px; background:#fff; color:#252525; }
+    .ad-card h3 { margin:0 0 4px; font-size:17px; }
     .ad-card h3 { margin:0 0 4px; font-size:17px; }
     .meta { color:var(--muted); font-size:13px; }
     .description { white-space:pre-wrap; overflow-wrap:anywhere; margin:9px 0; }
@@ -49,7 +61,7 @@
       .toolbar { grid-template-columns:1fr 1fr; }
       .toolbar select, .toolbar input { grid-column:1 / -1; }
       .ad-card { grid-template-columns:1fr; }
-      .ad-card img { height:190px; }
+      .ad-card .ad-media .main-photo { height:190px; }
     }
   </style>
 </head>
@@ -343,15 +355,81 @@
       }
     }
 
+    function openAdminPhotoViewer(photos, startIndex = 0) {
+      if (!Array.isArray(photos) || !photos.length) return;
+      const overlay = make("div", "admin-photo-viewer");
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "گالری تصاویر آگهی");
+      const image = make("img");
+      image.alt = "تصویر آگهی";
+      image.referrerPolicy = "no-referrer";
+      const counter = make("div", "counter");
+      const close = make("button", "close", "✕ بستن");
+      close.type = "button";
+      const previous = make("button", "nav previous", "›");
+      const next = make("button", "nav next", "‹");
+      previous.type = next.type = "button";
+      previous.setAttribute("aria-label", "تصویر قبلی");
+      next.setAttribute("aria-label", "تصویر بعدی");
+      let index = Math.max(0, Math.min(startIndex, photos.length - 1));
+      const show = value => {
+        index = (value + photos.length) % photos.length;
+        image.src = photos[index];
+        counter.textContent = (index + 1) + " از " + photos.length;
+        previous.hidden = next.hidden = photos.length < 2;
+      };
+      const finish = () => {
+        overlay.remove();
+        document.removeEventListener("keydown", onKey);
+      };
+      const onKey = event => {
+        if (event.key === "Escape") finish();
+        else if (event.key === "ArrowRight") show(index + 1);
+        else if (event.key === "ArrowLeft") show(index - 1);
+      };
+      previous.addEventListener("click", () => show(index - 1));
+      next.addEventListener("click", () => show(index + 1));
+      close.addEventListener("click", finish);
+      overlay.addEventListener("click", event => { if (event.target === overlay) finish(); });
+      image.addEventListener("click", event => event.stopPropagation());
+      overlay.append(close, counter, previous, image, next);
+      document.body.appendChild(overlay);
+      show(index);
+      document.addEventListener("keydown", onKey);
+    }
+
     function renderAd(ad) {
       const card = make("article", "ad-card");
-      if (ad.imageUrl) {
-        const image = make("img");
-        image.src = ad.imageUrl;
-        image.alt = "تصویر آگهی";
+      const photos = (Array.isArray(ad.imageUrls) && ad.imageUrls.length
+        ? ad.imageUrls : (ad.imageUrl ? [ad.imageUrl] : [])).filter(Boolean).slice(0, 3);
+      if (photos.length) {
+        const media = make("div", "ad-media");
+        const image = make("img", "main-photo");
+        image.src = photos[0];
+        image.alt = "برای بزرگ‌نمایی تصویر آگهی لمس کن";
         image.loading = "lazy";
         image.referrerPolicy = "no-referrer";
-        card.appendChild(image);
+        image.addEventListener("click", () => openAdminPhotoViewer(photos, 0));
+        media.appendChild(image);
+        if (photos.length > 1) {
+          const gallery = make("div", "ad-gallery");
+          photos.slice(1).forEach((url, index) => {
+            const button = make("button");
+            button.type = "button";
+            button.setAttribute("aria-label", "نمایش تصویر تکمیلی " + (index + 1));
+            const thumbnail = make("img");
+            thumbnail.src = url;
+            thumbnail.alt = "تصویر تکمیلی " + (index + 1);
+            thumbnail.loading = "lazy";
+            thumbnail.referrerPolicy = "no-referrer";
+            button.appendChild(thumbnail);
+            button.addEventListener("click", () => openAdminPhotoViewer(photos, index + 1));
+            gallery.appendChild(button);
+          });
+          media.appendChild(gallery);
+        }
+        card.appendChild(media);
       } else {
         card.appendChild(make("div", "contact", "بدون تصویر"));
       }
