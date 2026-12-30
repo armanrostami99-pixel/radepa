@@ -29,6 +29,7 @@ header{padding:18px 0;background:rgba(255,253,249,.88);border-bottom:1px solid r
 .navlinks{display:flex;align-items:center;gap:25px;color:#625e59;font-size:14px;font-weight:600}
 .navlinks a:hover{color:var(--orange-dark)}
 .nav-cta{border:0;background:var(--ink);color:#fff;border-radius:13px;padding:10px 17px;font-size:13px;font-weight:800}
+.nav-download{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #b9e2d8;background:#e5f6f2;color:var(--teal-dark);border-radius:13px;padding:9px 14px;font-size:12px;font-weight:900;white-space:nowrap;transition:.2s}.nav-download:hover{background:#d6f0e9;transform:translateY(-1px)}
 .hero{padding:60px 0 42px;overflow:hidden}
 .hero-grid{display:grid;grid-template-columns:1.04fr .96fr;align-items:center;gap:34px}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--teal-dark);background:#e5f6f2;border:1px solid #ccece5;padding:6px 12px;border-radius:30px;font-size:12px;font-weight:800}
@@ -122,7 +123,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
 .modal input:focus,.modal textarea:focus,.modal select:focus,.searchbox input:focus{border-color:var(--teal)}
 .notice{background:#eaf6f3;color:#39736c;padding:11px;border-radius:11px;font-size:12px;margin-top:12px}
 @media(max-width:760px){
- .navlinks{display:none}.hero{padding:35px 0 25px}.hero-grid{grid-template-columns:1fr;gap:25px}
+ .navlinks{display:none}.nav-cta{display:none}.nav-download{padding:8px 10px;font-size:11px}.hero{padding:35px 0 25px}.hero-grid{grid-template-columns:1fr;gap:25px}
  .art-card{min-height:280px}.animal-art{max-width:350px}.quick-actions{grid-template-columns:1fr}
  .list{grid-template-columns:repeat(2,1fr)}.panel{padding:16px}.section-head h2{font-size:21px}
 }
@@ -172,6 +173,7 @@ label{display:block;font-size:13px;font-weight:800;margin:9px 0 3px}
  <div class="wrap nav">
   <a class="brand" href="#"><span class="brand-mark">🐾</span> ردپا</a>
   <nav class="navlinks"><a href="#top-search">جست‌وجوی آگهی‌ها</a><a href="#how">ثبت آگهی</a><a href="#listings">آگهی‌ها</a><a href="#neighborhood">محله من</a><a href="#about">درباره ردپا</a></nav>
+  <a class="nav-download" href="__RADPA_APK_DOWNLOAD_URL__" aria-label="دانلود آخرین نسخه اپلیکیشن ردپا">⬇ دانلود اپلیکیشن</a>
   <button class="nav-cta" onclick="document.getElementById('listings').scrollIntoView({behavior:'smooth'})">مشاهده آگهی‌ها</button>
  </div>
 </header>
