@@ -414,7 +414,6 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
       animalCategory,
       animalType,
       location,
-      posterName,
       contactMethod
     };
 
@@ -467,7 +466,7 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
       cleanDescription.length > 3000 ||
       cleanAnimalName.length > 100 ||
       location.trim().length > 300 ||
-      posterName.trim().length > 100
+      (typeof posterName === 'string' && posterName.trim().length > 100)
     ) {
       return res.status(400).json({
         status: "error",
@@ -549,7 +548,7 @@ app.post("/api/ads", createAdRateLimit, async (req, res) => {
         latitude: latitude ?? null,
         longitude: longitude ?? null,
         seenAt: parsedSeenAt,
-        posterName: posterName.trim(),
+        posterName: typeof posterName === 'string' && posterName.trim() ? posterName.trim() : 'ثبت‌کننده ناشناس',
         contactMethod,
         phone: cleanPhone || null,
         telegram: cleanTelegram || null,
