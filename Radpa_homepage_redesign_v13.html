@@ -592,10 +592,30 @@ async function loadServerAds(loadMore=false){
   if(areaText)params.set('area',areaText);
   if(categoryMap[speciesFilter])params.set('animalCategory',categoryMap[speciesFilter]);
   if(adTypeMap[filter])params.set('adType',adTypeMap[filter]);
-  const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();
-  if(data.status!=='success'||!Array.isArray(data.ads))throw new Error('پاسخ نامعتبر از سرور');
+
+  // On first page load, retry transient failures (for example, Render waking from sleep).
+  const maxAttempts=loadMore?1:5;
+  const retryDelays=[1500,3000,5000,8000];
+  let data=null,lastError=null;
+  for(let attempt=1;attempt<=maxAttempts;attempt++){
+   try{
+    if(status&&!loadMore){
+     status.textContent=attempt===1?'در حال دریافت آگهی‌های آنلاین ردپا…':'سرور هنوز پاسخ نداده؛ تلاش مجدد خودکار ('+attempt+' از '+maxAttempts+')…';
+     status.style.background='#fff3e5';status.style.color='#9a5a16';
+    }
+    const response=await fetch(RADPA_API_URL+'?'+params.toString(),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const result=await response.json();
+    if(result.status!=='success'||!Array.isArray(result.ads))throw new Error('پاسخ نامعتبر از سرور');
+    data=result;
+    break;
+   }catch(error){
+    lastError=error;
+    if(attempt===maxAttempts)throw error;
+    await new Promise(resolve=>setTimeout(resolve,retryDelays[attempt-1]||8000));
+   }
+  }
+  if(!data)throw lastError||new Error('دریافت آگهی‌ها ناموفق بود');
   const publicEntries=data.ads.map(normalizeServerAd).filter(Boolean);
   const ownedEntries=(await Promise.all(Object.keys(ownerRecords).map(async id=>{try{const owned=await ownerRequest(id,'/manage','GET');return normalizeServerAd(owned.ad)}catch(e){return null}}))).filter(Boolean);
   const byId=new Map((loadMore?serverEntries:[]).map(ad=>[ad.id,ad]));
@@ -607,9 +627,9 @@ async function loadServerAds(loadMore=false){
   status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد.'+(serverHasMore?' برای دیدن آگهی‌های بیشتر، دکمه پایین فهرست را بزن.':' همه آگهی‌های آنلاین دریافت شدند.');
   status.style.background='#eaf6f3';status.style.color='#39736c';
  }catch(error){
-  console.error('Radpa API request failed:',error);
+  console.error('Radpa API request failed after automatic retries:',error);
   const detail=error&&error.message?String(error.message):'خطای نامشخص';
-  status.textContent='دریافت آگهی‌های آنلاین فعلاً ممکن نشد؛ آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند. (جزئیات فنی: '+detail+')';
+  status.textContent='دریافت آگهی‌های آنلاین پس از چند تلاش ممکن نشد؛ لطفاً کمی بعد دوباره تلاش کن. آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند. (جزئیات فنی: '+detail+')';
   status.style.background='#fff3e5';status.style.color='#9a5a16';
  }finally{
   serverLoading=false;
