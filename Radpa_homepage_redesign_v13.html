@@ -490,7 +490,7 @@ label{color:#34302b;font-size:var(--type-sm);margin:var(--space-2) 0 4px}
  </form>
 </div></div>
 <script>
-let entries=[];let serverEntries=[];let photoItems=[];let photoPreviewUrls=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
+let entries=[];let serverEntries=[];let photoItems=[];let photoPreviewUrls=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let serverAdsLoaded=false;let serverRetryTimer=null;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
 function clearPhotoPreviewUrls(){photoPreviewUrls.forEach(url=>URL.revokeObjectURL(url));photoPreviewUrls=[]}
 function renderPhotoSelection(){
  clearPhotoPreviewUrls();const box=document.getElementById("photoPreview");if(!box)return;box.innerHTML="";
@@ -787,8 +787,14 @@ function normalizeServerAd(ad){
  if(!type)return null;
  return {source:'server',id:String(ad.id||''),photos:Array.isArray(ad.imageUrls)&&ad.imageUrls.length?ad.imageUrls.slice(0,3):(ad.imageUrl?[ad.imageUrl]:[]),type:type,status:ad.status==='RESOLVED'?(type==='lost'?'found':'closed'):ad.status==='BLOCKED'?'blocked':ad.status==='EXPIRED'?'expired':'active',category:animalCategoryFromText(ad.animalType)==='BIRD'?'BIRD':(ad.animalCategory||animalCategoryFromText(ad.animalType)),title:ad.animalName||ad.animalType||'حیوان بدون نام',species:ad.animalType||'نوع نامشخص',features:'',location:ad.location||'محدوده ثبت نشده',date:ad.seenAt||'',desc:ad.description||'',photo:ad.imageUrl||'',expiresAt:ad.expiresAt||null};
 }
+function scheduleServerAdsRetry(){
+ if(serverAdsLoaded||serverRetryTimer)return;
+ serverRetryTimer=setTimeout(()=>{serverRetryTimer=null;if(!serverAdsLoaded)loadServerAds(false)},20000);
+}
+window.addEventListener('online',()=>{if(!serverAdsLoaded&&!serverLoading){if(serverRetryTimer){clearTimeout(serverRetryTimer);serverRetryTimer=null}loadServerAds(false)}});
 async function loadServerAds(loadMore=false){
  const status=document.getElementById('serverStatus');
+ if(serverRetryTimer){clearTimeout(serverRetryTimer);serverRetryTimer=null}
  if(serverLoading)return;
  if(!loadMore){serverPage=1;serverHasMore=false}
  serverLoading=true;
@@ -836,6 +842,7 @@ async function loadServerAds(loadMore=false){
   publicEntries.forEach(ad=>byId.set(ad.id,ad));
   ownedEntries.forEach(ad=>byId.set(ad.id,ad));
   serverEntries=Array.from(byId.values());
+  serverAdsLoaded=true;
   serverPage=Number(data.page)||requestedPage;
   serverHasMore=serverPage<(Number(data.totalPages)||1);
   status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد.'+(serverHasMore?' برای دیدن آگهی‌های بیشتر، دکمه پایین فهرست را بزن.':' همه آگهی‌های آنلاین دریافت شدند.');
@@ -843,8 +850,9 @@ async function loadServerAds(loadMore=false){
  }catch(error){
   console.error('Radpa API request failed after automatic retries:',error);
   const detail=error&&error.message?String(error.message):'خطای نامشخص';
-  status.textContent='دریافت آگهی‌های آنلاین پس از چند تلاش ممکن نشد؛ لطفاً کمی بعد دوباره تلاش کن. آگهی‌های ذخیره‌شده روی همین دستگاه همچنان نمایش داده می‌شوند. (جزئیات فنی: '+detail+')';
+  status.textContent='اتصال به سرور هنوز برقرار نشده؛ ردپا هر ۲۰ ثانیه به‌صورت خودکار دوباره تلاش می‌کند. نیازی به رفرش صفحه نیست. (جزئیات فنی: '+detail+')';
   status.style.background='#fff3e5';status.style.color='#9a5a16';
+  if(!loadMore)scheduleServerAdsRetry();
  }finally{
   serverLoading=false;
   render();
