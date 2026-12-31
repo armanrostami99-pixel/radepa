@@ -490,7 +490,7 @@ label{color:#34302b;font-size:var(--type-sm);margin:var(--space-2) 0 4px}
  </form>
 </div></div>
 <script>
-let entries=[];let serverEntries=[];let photoItems=[];let photoPreviewUrls=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let serverAdsLoaded=false;let serverRetryTimer=null;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
+let entries=[];let serverEntries=[];let photoItems=[];let photoPreviewUrls=[];let serverPage=1;let serverHasMore=false;let serverLoading=false;let serverAdsLoaded=false;let serverRetryTimer=null;let serverRetryAttempt=0;let filter='all';let editingId=null;let editingSource=null;let ownerRecords={};try{ownerRecords=JSON.parse(localStorage.getItem('radpa_owner_records')||'{}')}catch(e){ownerRecords={}}
 function clearPhotoPreviewUrls(){photoPreviewUrls.forEach(url=>URL.revokeObjectURL(url));photoPreviewUrls=[]}
 function renderPhotoSelection(){
  clearPhotoPreviewUrls();const box=document.getElementById("photoPreview");if(!box)return;box.innerHTML="";
@@ -789,7 +789,10 @@ function normalizeServerAd(ad){
 }
 function scheduleServerAdsRetry(){
  if(serverAdsLoaded||serverRetryTimer)return;
- serverRetryTimer=setTimeout(()=>{serverRetryTimer=null;if(!serverAdsLoaded)loadServerAds(false)},20000);
+ const delays=[5000,10000,20000,30000];
+ const delay=delays[Math.min(serverRetryAttempt,delays.length-1)];
+ serverRetryAttempt++;
+ serverRetryTimer=setTimeout(()=>{serverRetryTimer=null;if(!serverAdsLoaded)loadServerAds(false)},delay);
 }
 window.addEventListener('online',()=>{if(!serverAdsLoaded&&!serverLoading){if(serverRetryTimer){clearTimeout(serverRetryTimer);serverRetryTimer=null}loadServerAds(false)}});
 async function loadServerAds(loadMore=false){
@@ -842,7 +845,7 @@ async function loadServerAds(loadMore=false){
   publicEntries.forEach(ad=>byId.set(ad.id,ad));
   ownedEntries.forEach(ad=>byId.set(ad.id,ad));
   serverEntries=Array.from(byId.values());
-  serverAdsLoaded=true;
+  serverAdsLoaded=true;serverRetryAttempt=0;
   serverPage=Number(data.page)||requestedPage;
   serverHasMore=serverPage<(Number(data.totalPages)||1);
   status.textContent='آگهی‌های آنلاین ردپا دریافت شد: '+serverEntries.length+' مورد.'+(serverHasMore?' برای دیدن آگهی‌های بیشتر، دکمه پایین فهرست را بزن.':' همه آگهی‌های آنلاین دریافت شدند.');
@@ -850,7 +853,7 @@ async function loadServerAds(loadMore=false){
  }catch(error){
   console.error('Radpa API request failed after automatic retries:',error);
   const detail=error&&error.message?String(error.message):'خطای نامشخص';
-  status.textContent='اتصال به سرور هنوز برقرار نشده؛ ردپا هر ۲۰ ثانیه به‌صورت خودکار دوباره تلاش می‌کند. نیازی به رفرش صفحه نیست. (جزئیات فنی: '+detail+')';
+  status.textContent='اتصال به سرور هنوز برقرار نشده؛ ردپا به‌صورت خودکار دوباره تلاش می‌کند (۵، ۱۰، ۲۰ و سپس هر ۳۰ ثانیه). نیازی به رفرش صفحه نیست. (جزئیات فنی: '+detail+')';
   status.style.background='#fff3e5';status.style.color='#9a5a16';
   if(!loadMore)scheduleServerAdsRetry();
  }finally{
